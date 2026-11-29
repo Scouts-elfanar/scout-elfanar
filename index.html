@@ -92,7 +92,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
 video.pic{cursor:default}
 .tabs{flex-wrap:wrap}
 .bn button small{font-size:10px}
-#inst{position:fixed;z-index:50;top:calc(env(safe-area-inset-top,0px) + 9px);right:12px;display:none;align-items:center;gap:6px;border:0;border-radius:20px;padding:8px 14px;font-weight:700;font-size:13px;font-family:inherit;background:#fff;color:#16294d;box-shadow:0 2px 10px rgba(0,0,0,.25);cursor:pointer}body:has(header) #inst{right:64px}body[data-v="home"]:has(header) #inst.show{display:inline-flex}</style>
+#inst{display:none;align-items:center;gap:6px;flex:0 0 auto;border:0;border-radius:18px;padding:6px 12px;font-weight:700;font-size:13px;font-family:inherit;background:#fff;color:#16294d;cursor:pointer;white-space:nowrap}body[data-v="home"][data-inst="1"] #inst{display:inline-flex}header h1{flex:0 1 auto}header .who{margin-inline-start:auto}</style>
 </head>
 <body>
 <div id="app"></div>
@@ -237,7 +237,7 @@ function shell(body){
  const nav=[['home','home','المنزل','المنزل'],['teams','users','الفرق','الفرق'],['honor','trophy','لوحة الشرف','الشرف'],['lib','book','مكتبة الفنار','المكتبة'],['trips','tent','الأنشطة','الأنشطة'],['chal','mountain','التحديات','التحديات'],['sug','mega','الاقتراحات','الاقتراحات'],['profile','user','حسابي الشخصي','حسابي']];
  if(me.owner)nav.splice(7,0,['admin','gear','لوحة التحكم','التحكم'],['log','compass','سجل الدخول','السجل']);
  const BN=['home','teams','honor','lib','trips','profile'],cur=view==='member'?'teams':view;
- return`<header><button class="ib" data-a="menu" aria-label="القائمة">${ic('menu')}</button><img class="hl" src="${LOGO}" alt=""><h1>مجموعة الفنار</h1><div class="who"><div>${esc(me.name)}<small>${rl(me)}</small></div></div></header>
+ return`<header><button class="ib" data-a="menu" aria-label="القائمة">${ic('menu')}</button><img class="hl" src="${LOGO}" alt=""><h1>مجموعة الفنار</h1><button id="inst" type="button">⬇ تثبيت التطبيق</button><div class="who"><div>${esc(me.name)}<small>${rl(me)}</small></div></div></header>
  <div class="ov" data-a="menu"></div>
  <aside><div class="me">${avatar(me)}<div><b>${esc(me.name)}</b><div class="mut">${rolesTxt(me)}</div></div></div>
  <nav>${nav.map(n=>`<button class="${cur===n[0]?'on':''}" data-a="go" data-i="${n[0]}">${ic(n[1])}${n[2]}</button>`).join('')}<button data-a="logout" style="color:var(--red)">${ic('out')}تسجيل الخروج</button></nav></aside>
@@ -695,12 +695,12 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me&&!offl
  }catch(e){$('#app').innerHTML='<div class="auth"><div class="card"><h1>تعذّر الاتصال</h1><p class="mut">تأكد من الإنترنت وإعدادات Supabase ثم حدّث الصفحة.</p></div></div>'}
 })();
 (function(){let dp=null;const std=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,ios=/iphone|ipad|ipod/i.test(navigator.userAgent)&&!/crios|fxios/i.test(navigator.userAgent);
-const b=document.createElement('button');b.id='inst';b.type='button';b.textContent='⬇ تثبيت التطبيق';document.body.appendChild(b);
-const show=()=>{if(!std())b.classList.add('show')};
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;show()});
-addEventListener('appinstalled',()=>{dp=null;b.classList.remove('show')});
-show();
-b.onclick=async()=>{if(dp){dp.prompt();try{await dp.userChoice}catch(e){}dp=null;b.classList.remove('show')}else if(ios)alert('لتثبيت التطبيق على الأيفون: اضغط زر المشاركة (⬆) في Safari ثم «إضافة إلى الشاشة الرئيسية».');else alert('افتح قائمة المتصفح واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».')}})();
+const set=v=>{document.body.dataset.inst=v?'1':'0'};if(!std())set(1);
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;if(!std())set(1)});
+addEventListener('appinstalled',()=>{dp=null;set(0)});
+document.addEventListener('click',async e=>{if(!e.target.closest('#inst'))return;
+if(dp){dp.prompt();try{await dp.userChoice}catch(_){}dp=null;set(0)}else if(ios)alert('لتثبيت التطبيق على الأيفون: اضغط زر المشاركة (⬆) في Safari ثم «إضافة إلى الشاشة الرئيسية».');else alert('افتح قائمة المتصفح واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».')});
+})();
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=7').catch(()=>{}));
 </script>
 </body>
