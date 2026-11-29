@@ -92,7 +92,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
 video.pic{cursor:default}
 .tabs{flex-wrap:wrap}
 .bn button small{font-size:10px}
-#inst{position:fixed;z-index:50;top:calc(env(safe-area-inset-top,0px) + 9px);right:12px;display:none;align-items:center;gap:6px;border:0;border-radius:20px;padding:8px 14px;font:700 13px inherit;font-family:inherit;background:#fff;color:#16294d;box-shadow:0 2px 10px rgba(0,0,0,.25);cursor:pointer}body:has(header) #inst{right:64px}#inst.show{display:inline-flex}</style>
+#inst{position:fixed;z-index:50;top:calc(env(safe-area-inset-top,0px) + 9px);right:12px;display:none;align-items:center;gap:6px;border:0;border-radius:20px;padding:8px 14px;font-weight:700;font-size:13px;font-family:inherit;background:#fff;color:#16294d;box-shadow:0 2px 10px rgba(0,0,0,.25);cursor:pointer}body:has(header) #inst{right:64px}#inst.show{display:inline-flex}</style>
 </head>
 <body>
 <div id="app"></div>
@@ -274,7 +274,7 @@ function trips(){
   ${H('wallet',isK()?'إيصالات الدفع المرفوعة':'إيصالاتي',B('payNew','رفع إيصال','up'))}${rec}`}
 
 function logv(){if(!me.owner)return empty('compass','هذه الصفحة للمدير فقط');
- return`${H('compass','سجل الدخول والخروج')}${LOGS.length?`<div class="card">${LOGS.map(l=>`<div class="mem"><div class="grow"><h3>${esc(l.name)}</h3><div class="mut">${l.action==='login'?'دخول':'خروج'} · ${new Date(l.at).toLocaleString('ar-EG',{dateStyle:'medium',timeStyle:'short'})}</div></div><span class="chip ${l.action==='login'?'g':''}">${l.action==='login'?'دخول':'خروج'}</span></div>`).join('')}</div>`:empty('compass','لا توجد تسجيلات بعد')}`}
+ return`${H('compass','سجل الدخول والخروج',LOGS.length?B('clearLog','تفريغ السجل','','','s'):'')}${LOGS.length?`<div class="card">${LOGS.map(l=>`<div class="mem"><div class="grow"><h3>${esc(l.name)}</h3><div class="mut">${l.action==='login'?'دخول':'خروج'} · ${new Date(l.at).toLocaleString('ar-EG',{dateStyle:'medium',timeStyle:'short'})}</div></div><span class="chip ${l.action==='login'?'g':''}">${l.action==='login'?'دخول':'خروج'}</span></div>`).join('')}</div>`:empty('compass','لا توجد تسجيلات بعد')}`}
 function render(){const p={home,teams,trips,profile,sug,log:logv,member:memberV,honor:honorV,lib:libV,chal:chalV,admin:adminV};$('#app').innerHTML=me?shell(p[view]()):authHTML();document.body.classList.remove('m');if(me)after()}
 
 /* ---------- نماذج ---------- */
@@ -663,6 +663,7 @@ Object.assign(A,{
 });
 
 Object.assign(A,{myPw(){form('تغيير كلمة المرور',[{k:'p1',l:'كلمة المرور الجديدة (8 أحرف على الأقل)',t:'password',r:1},{k:'p2',l:'أعد كتابتها',t:'password',r:1}],{},async o=>{if(o.p1.length<8)return'8 أحرف على الأقل';if(o.p1!==o.p2)return'كلمتا المرور غير متطابقتين';const{error}=await db.auth.updateUser({password:o.p1});if(error)return'تعذّر التغيير: '+error.message;alert('تم تغيير كلمة المرور')})}});
+Object.assign(A,{async clearLog(){if(!me.owner)return;if(!confirm('تفريغ سجل الدخول والخروج بالكامل؟ ده مش هيأثر على أي بيانات تانية ومش هيترجّع.'))return;const{error}=await db.from('login_log').delete().gte('at','1970-01-01');if(error){alert('تعذّر التفريغ: '+error.message);return}LOGS=[];render()}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
  if(a==='del'){const col=b.dataset.j,id=b.dataset.i;if(!can(col,id))return;ask('هل أنت متأكد من الحذف؟',()=>{S[col]=S[col].filter(x=>x.id!==id);S.images=S.images.filter(x=>x.id!==id);if(col==='users'){S.users=S.users.filter(x=>x.linked!==id);S.meetings.forEach(m=>m.present=m.present.filter(p=>p!==id))}});return}
  A[a]&&A[a](b.dataset.i,b.dataset.j,b)});
@@ -698,7 +699,7 @@ const b=document.createElement('button');b.id='inst';b.type='button';b.textConte
 const show=()=>{if(!std())b.classList.add('show')};
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;show()});
 addEventListener('appinstalled',()=>{dp=null;b.classList.remove('show')});
-if(ios)show();
+show();
 b.onclick=async()=>{if(dp){dp.prompt();try{await dp.userChoice}catch(e){}dp=null;b.classList.remove('show')}else if(ios)alert('لتثبيت التطبيق على الأيفون: اضغط زر المشاركة (⬆) في Safari ثم «إضافة إلى الشاشة الرئيسية».');else alert('افتح قائمة المتصفح واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».')}})();
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=7').catch(()=>{}));
 </script>
