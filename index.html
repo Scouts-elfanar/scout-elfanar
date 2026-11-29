@@ -313,7 +313,7 @@ function teamCss(){let s=document.getElementById('tcss');if(!s){s=document.creat
 async function loadX(){if(!me||!db)return;
  const [tm,sq,sm,pts,chs,dn,cat,mb,att,lf,li,cnt,rp]=await Promise.all([qd('fz_teams','sort'),qd('fz_squads','created_at'),qd('fz_squad_members'),qd('fz_points','created_at'),qd('fz_challenges','starts'),qd('fz_challenge_done'),qd('fz_badge_catalog','name'),qd('fz_member_badges'),qd('attendance','meeting_date'),qd('fz_lib_folders','name'),qd('fz_lib_items','created_at'),db.rpc('fz_team_counts').then(r=>r.error?null:r.data,()=>null),qd('fz_challenge_replies','created_at')]);
  if(!me)return;
- if(tm&&tm.length){TEAMS=tm.map(t=>({k:t.k,n:t.name,i:ICO[t.k]||'users',c:t.color}));teamCss()}
+ if(tm&&tm.length){TEAMS=tm.map(t=>({k:t.k,n:t.name,i:ICO[t.k]||'users',c:t.color,l:t.logo||''}));teamCss()}
  const set=(k,v)=>{if(v)X[k]=v};set('sq',sq);set('sm',sm);set('pts',pts);set('chs',chs);set('done',dn);set('cat',cat);set('mb',mb);set('att',att);set('lf',lf);set('li',li);set('cnt',cnt);set('rp',rp);
  if(!$('#modal').innerHTML)render()}
 const hTeams=()=>TEAMS.filter(t=>inTeam(t.k));
@@ -324,7 +324,7 @@ const rpcDo=async(fn,a,all)=>{const e=await rpcF(fn,a,all);if(e)alert(e);render(
 function cf(msg,fn,yes='نعم، احذف'){$('#modal').innerHTML=`<div class="md"><div><p>${msg}</p><div class="row"><button class="btn d" id="yes">${yes}</button><button class="btn s" data-a="close">إلغاء</button></div></div></div>`;$('#yes').onclick=async()=>{const e=await fn();$('#modal').innerHTML='';if(e)alert(e);render()}}
 const cntSum=f=>X.cnt.length?X.cnt.reduce((a,c)=>a+c[f],0):S.users.filter(u=>f==='members'?u.role==='member':isStaff(u)).length;
 const cntOf=(k,f)=>{const c=X.cnt.find(x=>x.k===k);return c?c[f]:S.users.filter(u=>u.team===k&&(f==='members'?u.role==='member':isStaff(u))).length};
-const tlogo=k=>TL[k]?`<div class="tic lg"><img src="${TL[k]}" alt=""></div>`:`<div class="tic lg"><span style="color:var(--t)">${ic(((TEAMS.find(t=>t.k===k)||{}).i)||'users','big')}</span></div>`;
+const tlogo=k=>{const u=((TEAMS.find(t=>t.k===k)||{}).l)||TL[k];return u?`<div class="tic lg"><img src="${esc(u)}" alt=""></div>`:`<div class="tic lg"><span style="color:var(--t)">${ic(((TEAMS.find(t=>t.k===k)||{}).i)||'users','big')}</span></div>`};
 const uName=id=>(S.users.find(u=>u.id===id)||{name:'—'}).name;
 const ptsOf=id=>X.pts.filter(p=>p.member_id===id&&p.kind!=='eval').reduce((a,p)=>a+p.points,0);
 const evOf=id=>{const e=X.pts.filter(p=>p.member_id===id&&p.kind==='eval');return e.length?e.reduce((a,p)=>a+p.rating,0)/e.length:null};
@@ -656,7 +656,7 @@ Object.assign(A,{
  liDel(id){const i=X.li.find(x=>x.id===id);if(!i||!libCan(i.team))return;cf('حذف هذا المحتوى؟',async()=>{const r=await db.from('fz_lib_items').delete().eq('id',id);if(r.error)return'تعذّر الحذف';if(i.path)await db.storage.from('library').remove([i.path]);await loadX()})},
  /* إدارة */
  tmForm(k){if(!me.owner)return;const t=k&&TEAMS.find(x=>x.k===k);
-  form(t?'تعديل الفريق':'إضافة فريق',[{k:'name',l:'اسم الفريق',r:1},{k:'color',l:'اللون',t:'color'}],{name:t?t.n:'',color:t&&t.c||'#2b7f95'},o=>rpcF('fz_team_save',{p_k:t?t.k:'t'+uid().slice(0,6),p_name:o.name,p_color:o.color}))},
+  form(t?'تعديل الفريق':'إضافة فريق',[{k:'name',l:'اسم الفريق',r:1},{k:'color',l:'اللون',t:'color'},{k:'logo',l:'صورة/شعار الفريق (اختياري)',t:'file',mx:256,pub:1}],{name:t?t.n:'',color:t&&t.c||'#2b7f95',logo:t&&t.l||''},o=>rpcF('fz_team_save',{p_k:t?t.k:'t'+uid().slice(0,6),p_name:o.name,p_color:o.color,p_logo:/^https:\/\//.test(o.logo||'')?o.logo:null}))},
  tmDel(k){cf('حذف الفريق؟',()=>rpcF('fz_team_del',{p_k:k}))},
  pwForm(id){if(!me.owner)return;const u=S.users.find(x=>x.id===id);if(!u)return;
   form('كلمة مرور جديدة: '+esc(u.name),[{k:'pw',l:'كلمة المرور (8 أحرف على الأقل)',t:'password',r:1}],{},async o=>{if(o.pw.length<8)return'8 أحرف على الأقل';const e=await rpcF('fz_set_password',{p_id:id,p_pw:o.pw});if(e)return e;alert('تم تغيير كلمة المرور')})}
