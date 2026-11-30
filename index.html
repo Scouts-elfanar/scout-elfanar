@@ -158,7 +158,7 @@ function syncExtras(pu,o){const P=pu.id,want=[];
   else S.users.push({id:P+'x'+String(w.team).replace(/[^a-z0-9]/g,''),name:pu.name,role:w.role,team:w.team,owner:false,linked:P,nick:pu.nick||'',phone:'',address:'',age:'',photo:pu.photo||'',badges:[],khadem:''})})}
 async function mkUser(o){
  const tmp=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
- if(String(o.pw||'').length<8)throw new Error('كلمة المرور 8 أحرف على الأقل');const al=await db.rpc('fz_allow_signup',{p_id:o.id});if(al.error)throw al.error;const {error}=await tmp.auth.signUp({email:mail(o.id),password:o.pw});if(error)throw error;
+ if(String(o.pw||'').length<8)throw new Error('كلمة المرور 8 أحرف على الأقل');const al=await db.rpc('fz_allow_signup',{p_id:o.id,p_team:o.team});if(al.error)throw al.error;const {error}=await tmp.auth.signUp({email:mail(o.id),password:o.pw});if(error)throw error;
  return{id:o.id,name:o.name.trim(),role:o.role||'member',team:o.team||'scouts',owner:false,nick:'',phone:'',address:'',age:'',photo:'',badges:[]}}
 async function enter(logIt,ses){
  try{ses=ses||(await db.auth.getSession()).data.session;const c=localStorage.getItem('fanar_cache');
@@ -186,7 +186,7 @@ const isK=()=>!!me&&(OG()||myRecs().some(r=>r.role==='khadem'||r.role==='leader'
 const isL=()=>myRecs().some(r=>r.role==='leader');
 const isStaff=u=>u.role==='khadem'||u.role==='leader';
 const canTeam=k=>isK()&&(OG()||!!staffRec(k));
-const canAdd=k=>isO();
+const canAdd=k=>isO()||(isK()&&(!!me.gl||leaderIn(k)));
 const canAtt=k=>isK()&&(OG()||leaderIn(k));
 /* المدير: الكل. قائد الفريق: كل مخدومي وخدام فريقه. الخادم: المخدومين المسندين له فقط */
 const canEditU=u=>isK()&&u.id!==me.id&&u.linked!==me.id&&!u.owner&&(!!me.owner||(!!me.gl&&!u.gl)||(leaderIn(u.team)&&(u.role==='member'||u.role==='khadem'))||(!!staffRec(u.team)&&u.role==='member'&&u.khadem===me.id));
@@ -522,7 +522,7 @@ const A={
   if(u&&me.owner&&u.id!==me.id)f.push({k:'newid',l:'الرقم التعريفي (تغييره يغيّر بيانات دخول العضو)'});
   f.push({k:'nick',l:'اللقب'},...SCARF_F,{k:'note',l:'ملاحظات القائد على التقدم',t:'textarea'},{k:'ename',l:'اسم جهة اتصال الطوارئ'},{k:'ephone',l:'هاتف الطوارئ',t:'tel'},{k:'health',l:'ملاحظات صحية مهمة',t:'textarea'});
   if(me.owner||(me.gl&&u))f.push({k:'team',l:'الفريق',t:'select',o:TEAMS.map(t=>[t.k,t.n])},{k:'role',l:'الصفة',t:'select',o:[['member','مخدوم'],['khadem','خادم'],['leader','قائد فريق']]});
-   else if(leaderIn(u?u.team:teamK))f.push({k:'role',l:'الصفة',t:'select',o:[['member','مخدوم'],['khadem','خادم']]});
+   else if(u&&leaderIn(u.team))f.push({k:'role',l:'الصفة',t:'select',o:[['member','مخدوم'],['khadem','خادم']]});
    if(OG()||leaderIn(u?u.team:teamK)){const tk=u?u.team:teamK;f.push({k:'khadem',l:'الخادم المسؤول (للمخدوم فقط)',t:'select',o:[['','— بدون —'],...S.users.filter(x=>x.team===tk&&isStaff(x)).map(x=>[x.linked||x.id,esc(x.name)])]})}
    if(me.owner&&!(u&&u.linked))f.push({k:'gl',l:'قائد المجموعة (بيظهر في كل الفرق ويعدّل فيها، من غير لوحة التحكم وسجل الدخول)',t:'select',o:[['0','لا'],['1','نعم']]});
    const xs=u?S.users.filter(x=>x.linked===u.id):[],xv={};
@@ -543,7 +543,7 @@ const A={
    for(let i=1;i<=3;i++){const ts=M.querySelector('[name=x'+i+'t]'),rs=M.querySelector('[name=x'+i+'r]');if(!ts||!rs)continue;const els=[ts.previousElementSibling,ts,rs.previousElementSibling,rs];if(!ts.value){els.forEach(e=>e.style.display='none');hid.push(els)}}
    btn.onclick=()=>{const n=hid.shift();if(n)n.forEach(e=>e.style.display='');if(!hid.length)btn.style.display='none'};
    if(hid.length){const rw=M.querySelector('form .row');rw.parentNode.insertBefore(btn,rw)}}},
- profForm(){form('تعديل بياناتي',[{k:'nick',l:'اللقب'},...SCARF_F,{k:'phone',l:'رقم الهاتف',t:'tel'},{k:'address',l:'العنوان'},{k:'birth',l:'تاريخ الميلاد',t:'date'},{k:'grade',l:'المرحلة الدراسية'},{k:'age',l:'العمر',t:'number'},{k:'ename',l:'اسم جهة اتصال الطوارئ'},{k:'ephone',l:'هاتف الطوارئ',t:'tel'},{k:'health',l:'ملاحظات صحية مهمة',t:'textarea'},{k:'photo',l:'الصورة',t:'file'}],{...me,has_scarf:scarfOf(me)},o=>{const sc=scarfParse(o);if(sc.err)return sc.err;const{has_scarf,scarf_count,...r}=o;Object.assign(me,r,{has_scarf:sc.has_scarf,scarf_count:sc.scarf_count})})},
+ profForm(){form('تعديل بياناتي',[...(isK()?[{k:'nick',l:'اللقب'},...SCARF_F]:[]),{k:'phone',l:'رقم الهاتف',t:'tel'},{k:'address',l:'العنوان'},{k:'birth',l:'تاريخ الميلاد',t:'date'},{k:'grade',l:'المرحلة الدراسية'},{k:'age',l:'العمر',t:'number'},{k:'ename',l:'اسم جهة اتصال الطوارئ'},{k:'ephone',l:'هاتف الطوارئ',t:'tel'},{k:'health',l:'ملاحظات صحية مهمة',t:'textarea'},{k:'photo',l:'الصورة',t:'file'}],{...me,has_scarf:scarfOf(me)},o=>{const k=isK(),sc=k?scarfParse(o):{};if(sc.err)return sc.err;const{has_scarf,scarf_count,...r}=o;Object.assign(me,r,k?{has_scarf:sc.has_scarf,scarf_count:sc.scarf_count}:{})})},
  noteForm(id){const u=S.users.find(x=>x.id===id);if(!u||!canEditU(u))return;
   form('ملاحظات القائد: '+esc(u.name),[{k:'note',l:'ملاحظات القائد (ظاهرة للقادة والمدير فقط)',t:'textarea'}],u,o=>{if(!canEditU(u))return'غير مصرح';u.note=o.note})},
  chal(id){const c=S.challenges.find(x=>x.id===id);if(!c||!isM())return;c.done=c.done||[];const i=c.done.indexOf(me.id);i<0?c.done.push(me.id):c.done.splice(i,1);save();render()},
