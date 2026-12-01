@@ -92,7 +92,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
 video.pic{cursor:default}
 .tabs{flex-wrap:wrap}
 .bn button small{font-size:10px}
-#inst{display:none;align-items:center;gap:6px;flex:0 0 auto;border:0;border-radius:18px;padding:6px 12px;font-weight:700;font-size:13px;font-family:inherit;background:#fff;color:#16294d;cursor:pointer;white-space:nowrap}body[data-v="home"][data-inst="1"] #inst{display:inline-flex}header h1{flex:0 1 auto}header .who{margin-inline-start:auto}</style>
+#inst{display:none;align-items:center;gap:6px;flex:0 0 auto;border:0;border-radius:18px;padding:6px 12px;font-weight:700;font-size:13px;font-family:inherit;background:#fff;color:#16294d;cursor:pointer;white-space:nowrap}body[data-v="home"][data-inst="1"] #inst{display:inline-flex}header h1{flex:0 1 auto}header .who{margin-inline-start:auto}input[name=id],input[name=newid],input[name=nid],#scanId{text-transform:uppercase}</style>
 </head>
 <body>
 <div id="app"></div>
@@ -232,7 +232,7 @@ function authHTML(){const first=firstRun;
  <p class="mut">${first?'لا توجد حسابات بعد. أنشئ حساب المدير (صاحب كل الصلاحيات) للبدء.':'سجّل الدخول للمتابعة'}</p>
  <form data-f="${first?'setup':'login'}">
  ${first?'<label>الاسم الكامل</label><input name="name" required>':''}
- <label>الرقم التعريفي</label><input name="id" required autocomplete="username" inputmode="numeric">
+ <label>الرقم التعريفي</label><input name="id" required autocomplete="username" autocapitalize="characters" autocorrect="off" spellcheck="false" dir="ltr">
  <label>كلمة المرور</label><input name="pw" type="password" required minlength="${first?6:1}" autocomplete="current-password">
  ${first?`<label>الفريق الذي تخدم فيه</label><select name="team">${TEAMS.map(t=>`<option value="${t.k}">${t.n}</option>`).join('')}</select>`:''}
  <div class="err" id="err"></div><button class="btn" style="width:100%;justify-content:center">${first?'إنشاء الحساب':'تسجيل الدخول'}</button></form></div></div>`}
@@ -522,7 +522,7 @@ const A={
   if(u&&u.linked){if(!(u.role==='member'&&(OG()||leaderIn(u.team))))return alert('الصفة الإضافية بيعدّلها المدير من حساب الشخص الأساسي');
    const tu=u;form('الخادم المسؤول: '+esc(tu.name)+' ('+esc(tName(tu.team))+')',[{k:'khadem',l:'الخادم المسؤول',t:'select',o:[['','— بدون —'],...S.users.filter(x=>x.team===tu.team&&isStaff(x)).map(x=>[x.linked||x.id,esc(x.name)])]}],{khadem:tu.khadem||''},o=>{if(!canEditU(tu))return'غير مصرح';tu.khadem=o.khadem||''});return}
   const f=[{k:'name',l:'الاسم',r:1}];
-  if(!u)f.push({k:'id',l:'الرقم التعريفي (اتركه فارغًا ليتولد تلقائيًا حسب الصفة والفريق، مثل MT1001)'},{k:'pw',l:'كلمة مرور مبدئية',t:'password',r:1});
+  if(!u)f.push({k:'pw',l:'كلمة مرور مبدئية',t:'password',r:1});
   if(u&&me.owner&&u.id!==me.id)f.push({k:'newid',l:'الرقم التعريفي (تغييره يغيّر بيانات دخول العضو)'});
   f.push({k:'nick',l:'اللقب'},...SCARF_F,{k:'note',l:'ملاحظات القائد على التقدم',t:'textarea'},{k:'ename',l:'اسم جهة اتصال الطوارئ'},{k:'ephone',l:'هاتف الطوارئ',t:'tel'},{k:'health',l:'ملاحظات صحية مهمة',t:'textarea'});
   const tk0=u?u.team:teamK,canStaff=OG()||leaderIn(tk0);
@@ -533,7 +533,7 @@ const A={
    const xs=u?S.users.filter(x=>x.linked===u.id):[],xv={};
    if(me.owner)for(let i=1;i<=3;i++){f.push({k:'x'+i+'t',l:'صفة إضافية '+i+' — الفريق',t:'select',o:[['','— بدون —'],...TEAMS.map(t=>[t.k,t.n])]},{k:'x'+i+'r',l:'صفة إضافية '+i+' — الصفة',t:'select',o:[['member','مخدوم'],['khadem','خادم'],['leader','قائد فريق']]});xv['x'+i+'t']=xs[i-1]?xs[i-1].team:'';xv['x'+i+'r']=xs[i-1]?xs[i-1].role:'member'}
   f.push({k:'phone',l:'رقم الهاتف',t:'tel'},{k:'address',l:'العنوان'},{k:'birth',l:'تاريخ الميلاد',t:'date'},{k:'grade',l:'المرحلة الدراسية'},{k:'age',l:'العمر',t:'number'});
-  form(u?'تعديل بيانات':'إضافة عضو',f,u?{...u,...xv,gl:u.gl?'1':'0',newid:u.id,badges:u.badges.join('، '),has_scarf:scarfOf(u)}:{...xv,team:teamK,role:'member',khadem:'',gl:'0'},async o=>{
+  form(u?'تعديل بيانات':'إضافة عضو',f,u?{...u,...xv,gl:u.gl?'1':'0',newid:gid(u.id),badges:u.badges.join('، '),has_scarf:scarfOf(u)}:{...xv,team:teamK,role:'member',khadem:'',gl:'0'},async o=>{
    const sc=scarfParse(o);if(sc.err)return sc.err;
    const b=u?(u.badges||[]):[];
    const team=(me.owner||(me.gl&&u))?o.team:(u?u.team:teamK),role=(me.owner&&o.gl==='1')||(u&&u.owner)?'khadem':me.owner?o.role:canStaff?(o.role==='khadem'?'khadem':'member'):(u?u.role:'member');
@@ -541,9 +541,9 @@ const A={
    if(u&&me.owner&&o.newid&&norm(o.newid)!==u.id&&u.id!==me.id){const nid=norm(o.newid);if(!okId(nid))return'الرقم التعريفي أرقام أو حروف إنجليزية فقط (2 على الأقل)';if(S.users.some(x=>x.id===nid))return'هذا الرقم مستخدم بالفعل';const rr=await db.rpc('fanar_change_id',{old_id:u.id,new_id:nid});if(rr.error)return'تعذّر تغيير الرقم: '+rr.error.message;await loadAll();await loadPay();u=S.users.find(x=>x.id===nid)||u}
    if(u){if(!canEditU(u))return'غير مصرح';Object.assign(u,{khadem:kh,name:o.name,nick:o.nick,badges:b,has_scarf:sc.has_scarf,scarf_count:sc.scarf_count,team,role,note:o.note,ename:o.ename,ephone:o.ephone,health:o.health});Object.assign(u,{phone:o.phone,address:o.address,age:o.age,birth:o.birth,grade:o.grade});if(me.owner)u.gl=o.gl==='1';if(me.owner)syncExtras(u,o);return}
    if(!canAdd(team))return'غير مصرح';
-   let nid=norm(o.id);if(!nid){const g=await db.rpc('fz_next_id',{p_role:role,p_team:team,p_gl:!!(me.owner&&o.gl==='1')});if(g.error||!g.data)return'تعذّر توليد الرقم التعريفي';nid=g.data}if(!okId(nid))return'الرقم التعريفي أرقام أو حروف إنجليزية فقط (2 على الأقل)';
+   let nid;{const g=await db.rpc('fz_next_id',{p_role:role,p_team:team,p_gl:!!(me.owner&&o.gl==='1')});if(g.error||!g.data)return'تعذّر توليد الرقم التعريفي';nid=g.data}if(!okId(nid))return'الرقم التعريفي أرقام أو حروف إنجليزية فقط (2 على الأقل)';
    if(S.users.some(x=>x.id===nid))return'هذا الرقم التعريفي مستخدم بالفعل';
-   let nu;try{nu=await mkUser({...o,id:nid,team,role})}catch(e){return'تعذّر إنشاء الحساب: '+(e.message||'')}nu.nick=o.nick;nu.khadem=kh;nu.badges=b;nu.has_scarf=sc.has_scarf;nu.scarf_count=sc.scarf_count;Object.assign(nu,{note:o.note,ename:o.ename,ephone:o.ephone,health:o.health});Object.assign(nu,{phone:o.phone,address:o.address,age:o.age,birth:o.birth,grade:o.grade});if(me.owner&&o.gl==='1')nu.gl=true;S.users.push(nu);if(me.owner)syncExtras(nu,o)});
+   let nu;try{nu=await mkUser({...o,id:nid,team,role})}catch(e){return'تعذّر إنشاء الحساب: '+(e.message||'')}nu.nick=o.nick;nu.khadem=kh;nu.badges=b;nu.has_scarf=sc.has_scarf;nu.scarf_count=sc.scarf_count;Object.assign(nu,{note:o.note,ename:o.ename,ephone:o.ephone,health:o.health});Object.assign(nu,{phone:o.phone,address:o.address,age:o.age,birth:o.birth,grade:o.grade});if(me.owner&&o.gl==='1')nu.gl=true;S.users.push(nu);setTimeout(()=>alert('تم إنشاء الحساب ✓\nالرقم التعريفي: '+gid(nid)),0);if(me.owner)syncExtras(nu,o)});
   if(me.owner){const hid=[],M=$('#modal'),btn=document.createElement('button');btn.type='button';btn.className='btn s';btn.textContent='+ إضافة صفة أخرى';
    for(let i=1;i<=3;i++){const ts=M.querySelector('[name=x'+i+'t]'),rs=M.querySelector('[name=x'+i+'r]');if(!ts||!rs)continue;const els=[ts.previousElementSibling,ts,rs.previousElementSibling,rs];if(!ts.value){els.forEach(e=>e.style.display='none');hid.push(els)}}
    btn.onclick=()=>{const n=hid.shift();if(n)n.forEach(e=>e.style.display='');if(!hid.length)btn.style.display='none'};
@@ -559,7 +559,7 @@ const A={
  gear(id,j){const s=S.signups.find(x=>x.trip===id&&x.user===me.id);if(!s)return;j=+j;s.gear=s.gear||[];const k=s.gear.indexOf(j);k<0?s.gear.push(j):s.gear.splice(k,1);save();render()},
  sugForm(){const nid=uid();form('اقتراح أو ملاحظة للقادة',[{k:'text',l:'اكتب اقتراحك (أو أرفق صورة فقط)',t:'textarea'},{k:'img',l:'صورة (اختياري)',t:'file',mx:800,pub:1}],{},o=>{if(!o.text.trim()&&!o.img)return'اكتب اقتراحك أو أرفق صورة';S.suggestions.push({id:nid,user:me.id,text:o.text,date:today()});imgSet(nid,o.img)})},
  chgId(id){if(!me.owner)return;const u=S.users.find(x=>x.id===id);if(!u)return;
-  form('تغيير الرقم التعريفي: '+esc(u.name),[{k:'nid',l:'الرقم الجديد (حروف إنجليزية صغيرة وأرقام فقط، من 2 إلى 30)',r:1}],{nid:u.id},async o=>{
+  form('تغيير الرقم التعريفي: '+esc(u.name),[{k:'nid',l:'الرقم الجديد (حروف إنجليزية وأرقام فقط، من 2 إلى 30)',r:1}],{nid:u.id},async o=>{
    const n=norm(o.nid);if(!okId(n))return'الرقم لازم يكون حروف إنجليزية صغيرة وأرقام فقط (من 2 إلى 30 خانة)';if(n===u.id)return'ده نفس الرقم الحالي';
    const{error}=await db.rpc('fanar_change_id',{old_id:u.id,new_id:n});
    if(error)return/taken/.test(error.message)?'الرقم ده مستخدم قبل كده':'تعذّر التغيير: '+error.message;
