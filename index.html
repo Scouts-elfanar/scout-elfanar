@@ -92,7 +92,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
 video.pic{cursor:default}
 .tabs{flex-wrap:wrap}
 .bn button small{font-size:10px}
-#inst{display:none;align-items:center;gap:6px;flex:0 0 auto;border:0;border-radius:18px;padding:6px 12px;font-weight:700;font-size:13px;font-family:inherit;background:#fff;color:#16294d;cursor:pointer;white-space:nowrap}body[data-v="home"][data-inst="1"] #inst{display:inline-flex}header h1{flex:0 1 auto}header .who{margin-inline-start:auto}input[name=id],input[name=newid],input[name=nid],#scanId{text-transform:uppercase}</style>
+#inst{display:none;align-items:center;gap:6px;flex:0 0 auto;border:0;border-radius:18px;padding:6px 12px;font-weight:700;font-size:13px;font-family:inherit;background:#fff;color:#16294d;cursor:pointer;white-space:nowrap}body[data-v="home"][data-inst="1"] #inst{display:inline-flex}header h1{flex:0 1 auto}header .who{margin-inline-start:auto}input[name=id],input[name=newid],input[name=nid],#scanId{text-transform:uppercase}@media(max-width:600px){.mem{flex-wrap:wrap}.mem>.grow{flex:1 1 140px}.mem h3{word-break:break-word}.mem>.row{flex:1 1 100%;margin:2px 0 0;gap:6px}.mem>.row .btn{flex:1 1 auto;justify-content:center;white-space:nowrap}.mem>.row .btn.d{flex:0 0 auto}}
+</style>
 </head>
 <body>
 <div id="app"></div>
@@ -160,7 +161,13 @@ async function mkUser(o){
  const tmp=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
  if(String(o.pw||'').length<6)throw new Error('كلمة المرور 6 أحرف على الأقل');const al=await db.rpc('fz_allow_signup',{p_id:o.id,p_team:o.team,p_role:o.role});if(al.error)throw al.error;const {error}=await tmp.auth.signUp({email:mail(o.id),password:o.pw});if(error)throw error;
  return{id:o.id,name:o.name.trim(),role:o.role||'member',team:o.team||'scouts',owner:false,nick:'',phone:'',address:'',age:'',photo:'',badges:[]}}
+const DEV=()=>{try{let d=localStorage.getItem('fanar_dev');if(!d){d='d'+uid()+uid()+uid();localStorage.setItem('fanar_dev',d)}return d}catch(e){return'nostore'}};
+async function devLocked(){try{const r=await db.rpc('fanar_bind_device',{p_device:DEV()});return !r.error&&r.data==='locked'}catch(e){return false}}
+async function kickDev(m){try{await db.auth.signOut()}catch(_){}try{localStorage.removeItem('fanar_cache')}catch(_){}me=null;firstRun=false;render();alert(m)}
+setInterval(async()=>{if(me&&!me.owner&&!document.hidden&&await devLocked())kickDev('الحساب ده اتفتح على تليفون تاني، فاتسجّل خروجك من هنا.')},60000);
+document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&me&&!me.owner&&await devLocked())kickDev('الحساب ده اتفتح على تليفون تاني، فاتسجّل خروجك من هنا.')});
 async function enter(logIt,ses){
+ if(await devLocked()){await kickDev('الحساب ده شغّال على تليفون تاني دلوقتي. اطلع منه الأول (تسجيل الخروج) وبعدين ادخل من هنا، أو استنى 15 دقيقة من آخر استخدام.');return}
  try{ses=ses||(await db.auth.getSession()).data.session;const c=localStorage.getItem('fanar_cache');
   if(c&&ses){const id=ses.user.email.split('@')[0];S=Object.assign(JSON.parse(JSON.stringify(EMPTY)),JSON.parse(c));snap=snapshot();me=S.users.find(u=>u.id===id)||null;
    if(me){view='home';teamK=null;if(logIt)logEvent('login');render();loadAll().then(()=>{if(!$('#modal').innerHTML)render();loadPay()}).catch(()=>{offline=true;render()});return}}}catch(e){}
@@ -427,7 +434,7 @@ function memberV(){
 /* ---------- حسابي ---------- */
 function profile(){
  const m=isM(),ids=mids(),bs=ids.flatMap(bOf),pts=X.pts.filter(p=>ids.includes(p.member_id)).slice().reverse(),att=X.att.filter(r=>ids.includes(r.member_id)).sort((a,b)=>String(b.meeting_date).localeCompare(String(a.meeting_date))),sq=ids.map(sqOf).find(Boolean),ev=(()=>{const e=X.pts.filter(p=>ids.includes(p.member_id)&&p.kind==='eval');return e.length?e.reduce((a,p)=>a+p.rating,0)/e.length:null})();
- return`${H('user','حسابي الشخصي')}<div class="card"><div class="row" style="gap:14px;margin:0">${avatar(me,'l')}<div class="grow"><h3>${esc(me.name)}</h3><div class="mut">الرقم التعريفي: <b dir="ltr">${esc(gid(me.id))}</b> ${B('myQr','رمز QR','','','s')}</div><div class="mut">${rolesTxt(me)}${sq?' · طليعة '+esc(sq.name):''}</div>${scarfChip(me)}
+ return`${H('user','حسابي الشخصي')}<div class="card"><div class="row" style="gap:14px;margin:0">${avatar(me,'l')}<div class="grow"><h3>${esc(me.name)}</h3><div class="mut">الرقم التعريفي: <b dir="ltr">${esc(gid(me.id))}</b> ${B('myQr','رمز QR','','','s')}${B('pushOn','تفعيل الإشعارات','mega','','s')}</div><div class="mut">${rolesTxt(me)}${sq?' · طليعة '+esc(sq.name):''}</div>${scarfChip(me)}
  ${bs.length?bs.map(b=>`<span class="chip">${esc(b.badge)} · ${fmt(b.awarded_on)}</span>`).join(''):'<div class="mut">لا توجد شارات بعد</div>'}</div></div></div>
  ${m?`<div class="stats f4"><div class="stat"><b>${ids.reduce((a,i)=>a+ptsOf(i),0)}</b>النقاط</div><div class="stat"><b>${pct(attIds(ids))}</b>الحضور</div><div class="stat"><b>${ev==null?'—':ev.toFixed(1)}</b>التقييم</div><div class="stat"><b>${X.done.filter(d=>ids.includes(d.member_id)&&d.status==='approved').length}</b>تحديات</div></div>`:''}
  <div class="card"><div class="mut">اللقب</div><div>${esc(me.nick)||'—'}</div><div class="mut">رقم الهاتف</div><div><bdi>${esc(me.phone)||'—'}</bdi></div><div class="mut">العنوان</div><div>${esc(me.address)||'—'}</div><div class="mut">تاريخ الميلاد</div><div>${me.birth?fmt(me.birth):'—'}</div><div class="mut">المرحلة الدراسية</div><div>${esc(me.grade)||'—'}</div><div class="mut">العمر</div><div>${esc(me.age)||'—'}</div><div class="mut">جهة الطوارئ</div><div>${esc(me.ename)||'—'} <bdi>${esc(me.ephone)}</bdi></div><div class="mut">ملاحظات صحية</div><div>${esc(me.health)||'—'}</div>
@@ -493,13 +500,13 @@ function adminV(){if(!me.owner)return empty('gear','للمدير فقط');
  return H('gear','لوحة التحكم')+charts()
  +H('users','الفرق',B('tmForm','إضافة فريق','plus'))+`<div class="card">${TEAMS.map(t=>`<div class="mem"><span class="chip" style="background:${t.c||'#2b7f95'};color:#fff;min-width:28px">&nbsp;</span><div class="grow"><h3>${esc(t.n)}</h3><div class="mut">${cntOf(t.k,'members')} فرد · ${cntOf(t.k,'leaders')} خادم</div></div><div class="row">${B('tmForm','تعديل','edit',t.k,'s')}${cntOf(t.k,'members')+cntOf(t.k,'leaders')===0?`<button class="btn sm d" data-a="tmDel" data-i="${t.k}">${ic('trash')}</button>`:''}</div></div>`).join('')}</div>`
  +H('badge','قائمة الشارات',B('bcForm','إضافة شارة','plus'))+`<div class="card">${X.cat.map(c=>`<div class="mem"><div class="grow"><h3>${esc(c.name)}</h3><div class="mut">ممنوحة لـ ${X.mb.filter(b=>b.badge===c.name).length}</div></div><div class="row">${B('bcForm','تعديل الاسم','edit',c.name,'s')}<button class="btn sm d" data-a="bcDel" data-i="${esc(c.name)}">${ic('trash')}</button></div></div>`).join('')||'<div class="mut">لا توجد شارات</div>'}</div>`
- +H('key','الحسابات',B('memForm','إنشاء حساب','plus'))+`<div class="card">${us.map(u=>`<div class="mem"><div class="grow"><h3>${esc(u.name)}</h3><div class="mut"><span dir="ltr">${esc(gid(u.id))}</span> · ${rolesTxt(u)}</div></div><div class="row">${B('member','الملف','user',u.id,'s')}${B('memForm','تعديل','edit',u.id,'s')}${B('pwForm','كلمة المرور','key',u.id,'s')}</div></div>`).join('')}</div>`}
+ +H('key','الحسابات',B('memForm','إنشاء حساب','plus'))+`<div class="card">${us.map(u=>`<div class="mem"><div class="grow"><h3>${esc(u.name)}</h3><div class="mut"><span dir="ltr">${esc(gid(u.id))}</span> · ${rolesTxt(u)}</div></div><div class="row">${B('member','الملف','user',u.id,'s')}${B('memForm','تعديل','edit',u.id,'s')}${B('pwForm','كلمة المرور','key',u.id,'s')}${B('resetDev','فك ربط التليفون','phone',u.id,'s')}</div></div>`).join('')}</div>`}
 
 /* ---------- الإجراءات ---------- */
 const A={
  menu(){document.body.classList.toggle('m')},
  go(i){view=i;teamK=null;memberK=null;render();scrollTo(0,0);if(i==='log'&&me.owner)loadLogs().then(render);if(i==='honor')loadHonor()},
- async logout(){await logEvent('logout');await db.auth.signOut();try{localStorage.removeItem('fanar_cache')}catch(e){}S=JSON.parse(JSON.stringify(EMPTY));snap={};resetX();me=null;view='home';teamK=null;memberK=null;firstRun=false;render()},
+ async logout(){await logEvent('logout');try{await db.rpc('fanar_release_device',{p_device:DEV()})}catch(_){}await pushRemoveMe();await db.auth.signOut();try{localStorage.removeItem('fanar_cache')}catch(e){}S=JSON.parse(JSON.stringify(EMPTY));snap={};resetX();me=null;view='home';teamK=null;memberK=null;firstRun=false;render()},
  close(){$('#modal').innerHTML=''},
  openTeam(i){if(!inTeam(i)){alert('هذا الفريق غير متاح لك');return}teamK=i;tab='lessons';render();scrollTo(0,0)},
  tab(i){tab=i;render()},
@@ -672,7 +679,8 @@ Object.assign(A,{
 Object.assign(A,{myPw(){form('تغيير كلمة المرور',[{k:'p1',l:'كلمة المرور الجديدة (6 أحرف على الأقل)',t:'password',r:1},{k:'p2',l:'أعد كتابتها',t:'password',r:1}],{},async o=>{if(o.p1.length<6)return'6 أحرف على الأقل';if(o.p1!==o.p2)return'كلمتا المرور غير متطابقتين';const{error}=await db.auth.updateUser({password:o.p1});if(error)return'تعذّر التغيير: '+error.message;alert('تم تغيير كلمة المرور')})}});
 Object.assign(A,{async clearLog(){if(!me.owner)return;if(!confirm('تفريغ سجل الدخول والخروج بالكامل؟ ده مش هيأثر على أي بيانات تانية ومش هيترجّع.'))return;const{error}=await db.from('login_log').delete().gte('at','1970-01-01');if(error){alert('تعذّر التفريغ: '+error.message);return}LOGS=[];render()}});
 
-function loadQR(){return window.qrcode?Promise.resolve():new Promise((ok,no)=>{const x=document.createElement('script');x.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';x.onload=ok;x.onerror=no;document.head.appendChild(x)})}
+const loadJS=u=>new Promise((ok,no)=>{const x=document.createElement('script');x.src=u;x.onload=ok;x.onerror=no;document.head.appendChild(x)});
+async function loadQR(){if(window.qrcode)return;for(const u of ['https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js','https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/dist/qrcode.js','https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.3/qrcode.js']){try{await loadJS(u);if(window.qrcode)return}catch(e){}}throw new Error('qr')}
 function scanHit(raw){const msg=$('#scanMsg');if(!msg)return;const v=norm(String(raw||'').replace(/^fanar:/i,'')),r=kids(teamK).find(u=>u.id===v||u.linked===v);
  if(!r){msg.textContent='✗ '+gid(v)+' مش مخدوم في الفريق ده';return}
  const c=[...document.querySelectorAll('#modal [name=p]')].find(x=>x.value===r.id);if(c){c.checked=true;msg.textContent='✓ '+r.name+' حاضر'}}
@@ -681,12 +689,34 @@ Object.assign(A,{
   try{await loadQR();const q=qrcode(0,'M');q.addData('FANAR:'+me.id);q.make();$('#qrbox').innerHTML='<div style="background:#fff;padding:12px;border-radius:12px;display:inline-block">'+q.createSvgTag(6,0)+'</div><div dir="ltr" style="font-weight:700;margin-top:8px">'+esc(gid(me.id))+'</div>'}
   catch(e){$('#qrbox').innerHTML='تعذّر تحميل مكتبة الـ QR (تأكد من الاتصال). رقمك: <b dir="ltr">'+esc(gid(me.id))+'</b>'}},
  scanAdd(){const i=$('#scanId');if(!i)return;scanHit(i.value);i.value='';i.focus()},
- async scanCam(){const msg=$('#scanMsg'),vid=$('#scanVid');if(!('BarcodeDetector' in window)){msg.textContent='المتصفح ده مش بيدعم مسح الـ QR، اكتب الرقم التعريفي بدل كده';return}
-  try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});vid.srcObject=st;vid.style.display='block';await vid.play();const det=new BarcodeDetector({formats:['qr_code']});let last='';
+ async scanCam(){const msg=$('#scanMsg'),vid=$('#scanVid');
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg.textContent='الكاميرا مش متاحة هنا، اكتب الرقم التعريفي';return}
+  let det=null,jq=null;
+  if('BarcodeDetector' in window){try{det=new BarcodeDetector({formats:['qr_code']})}catch(e){}}
+  if(!det){msg.textContent='جاري تجهيز الماسح…';try{await loadJS('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js');jq=window.jsQR}catch(e){}}
+  if(!det&&!jq){msg.textContent='تعذّر تحميل ماسح الـ QR (تأكد من الاتصال)، اكتب الرقم التعريفي';return}
+  try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+   vid.srcObject=st;vid.setAttribute('playsinline','');vid.muted=true;vid.style.display='block';await vid.play();msg.textContent='وجّه الكاميرا على الـ QR';
+   const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});let last='';
    const tick=async()=>{if(!document.contains(vid)){st.getTracks().forEach(t=>t.stop());return}
-    try{const r=await det.detect(vid);if(r[0]&&r[0].rawValue!==last){last=r[0].rawValue;scanHit(last)}}catch(_){}setTimeout(tick,400)};tick()}
-  catch(e){msg.textContent='تعذّر فتح الكاميرا: اسمح للمتصفح باستخدامها أو اكتب الرقم'}}
+    try{let v='';if(vid.videoWidth){if(det){const r=await det.detect(vid);v=r[0]?r[0].rawValue:''}else{const w=Math.min(640,vid.videoWidth),h=Math.round(w*vid.videoHeight/vid.videoWidth);cv.width=w;cv.height=h;cx.drawImage(vid,0,0,w,h);const r=jq(cx.getImageData(0,0,w,h).data,w,h);v=r?r.data:''}}
+     if(v&&v!==last){last=v;scanHit(v)}}catch(_){}
+    setTimeout(tick,det?400:250)};tick()}
+  catch(e){msg.textContent='تعذّر فتح الكاميرا: اسمح للمتصفح باستخدامها أو اكتب الرقم'}},
+ async resetDev(id){if(!me.owner)return;if(!confirm('فك ربط تليفون هذا الحساب؟ أول تليفون يدخل بعدها هيتربط بالحساب.'))return;const r=await db.rpc('fanar_reset_device',{p_id:id});alert(r.error?'تعذّر: '+r.error.message:'تم. الحساب هيتربط بأول تليفون يدخل عليه.')}
 });
+const VAPID_PUBLIC='BPiMASq-jar5qtyPCq-ZKhh4rmHTqVfDxdhxB0TrjRtO140PqiQWVOFItSUEHbDy1BBPxeWqcy9z-fqVCjsBGKw';
+const b64u=s=>{const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+const swReady=()=>Promise.race([navigator.serviceWorker.ready,new Promise((_,no)=>setTimeout(no,3000))]);
+async function pushRemoveMe(){try{const s=await(await swReady()).pushManager.getSubscription();if(s)await db.rpc('push_remove',{p_endpoint:s.endpoint})}catch(_){}}
+Object.assign(A,{async pushOn(){
+ if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){alert('الإشعارات مش متاحة هنا. على آيفون: افتح الموقع من Safari، دوس زرار المشاركة، واختار «إضافة إلى الشاشة الرئيسية»، وبعدين افتح التطبيق من الأيقونة وجرّب تاني.');return}
+ try{const perm=await Notification.requestPermission();if(perm!=='granted'){alert('لازم تسمح بالإشعارات من إعدادات المتصفح.');return}
+  const reg=await swReady();let sub=await reg.pushManager.getSubscription();
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUBLIC)});
+  const j=sub.toJSON(),r=await db.rpc('push_save',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});
+  alert(r.error?'تعذّر التفعيل: '+r.error.message:'تم تفعيل الإشعارات على التليفون ده.')}
+ catch(e){alert('تعذّر التفعيل: '+(e.message||e))}}});
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='modeSel'){MODE=e.target.value;try{localStorage.setItem('fanar_mode_'+me.id,MODE)}catch(_){}view='home';teamK=null;memberK=null;render()}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
  if(a==='del'){const col=b.dataset.j,id=b.dataset.i;if(!can(col,id))return;ask('هل أنت متأكد من الحذف؟',()=>{S[col]=S[col].filter(x=>x.id!==id);S.images=S.images.filter(x=>x.id!==id);if(col==='users'){S.users=S.users.filter(x=>x.linked!==id);S.meetings.forEach(m=>m.present=m.present.filter(p=>p!==id))}});return}
