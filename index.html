@@ -115,7 +115,7 @@ const LOGO="data:image/webp;base64,UklGRhx3AABXRUJQVlA4WAoAAAAQAAAA/wAA/wAAQUxQS
 const {SUPABASE_URL,SUPABASE_ANON_KEY}=window.APP_CONFIG||{SUPABASE_URL:"https://rntsmtsapynxgamewdlk.supabase.co",SUPABASE_ANON_KEY:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJudHNtdHNhcHlueGdhbWV3ZGxrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUwMDExMzYsImV4cCI6MjExMDU3NzEzNn0.AJsgq-OeSHWd8BEiH77jfNP1JCb_ueNCXUGMPTTYjP4"}; /* احتياطي لو config.js مش جنب الملف (مفتاح anon عام بطبيعته) */
 /* ==================================================== */
 const COLS=['users','news','lessons','meetings','trips','payments','signups','suggestions','images'];
-const mail=id=>id+'@elfanar.app';
+const mail=id=>id+'@elfanar.app';const gid=id=>String(id||'').toUpperCase();let MODE='',MODEU=null;
 const norm=s=>String(s).trim().toLowerCase();
 const okId=s=>/^[a-z0-9]{2,30}$/.test(s);
 let offline=false,db=null,S=JSON.parse(JSON.stringify(EMPTY)),snap={},LOGS=[],firstRun=false,me=null,view='home',teamK=null,tab='lessons';
@@ -173,7 +173,8 @@ async function enter(logIt,ses){
 /* الصلاحيات: الخادم = أدمن، الفرد الكشفي = مشاهدة فقط */
 /* شخص واحد ممكن يكون له أكتر من صفة/فريق: الحساب الأساسي + سجلات مرتبطة (linked) */
 const alts=()=>me?S.users.filter(u=>u.linked===me.id):[];
-const myRecs=()=>me?[me,...alts()]:[];
+const myRecs=()=>{if(!me)return[];const all=[me,...alts()];if(MODEU!==me.id){MODEU=me.id;try{MODE=localStorage.getItem('fanar_mode_'+me.id)||''}catch(_){MODE=''}}if(MODE&&all.length>1){const r=all.find(x=>x.id===MODE);if(r)return[r]}return all};
+const modeBar=()=>{if(!me||!alts().length)return'';const all=[me,...alts()];return`<div class="card" style="display:flex;gap:10px;align-items:center;padding:10px 14px"><b style="white-space:nowrap">وضعي الحالي</b><select id="modeSel" style="flex:1"><option value="">كل صفاتي</option>${all.map(r=>`<option value="${esc(r.id)}" ${MODE===r.id?'selected':''}>${roleAt(r)}</option>`).join('')}</select></div>`};
 const myTeams=()=>[...new Set(myRecs().map(r=>r.team))];
 const recIn=k=>myRecs().find(r=>r.team===k);
 const staffRec=k=>{const r=recIn(k);return r&&(r.role==='khadem'||r.role==='leader')?r:null};
@@ -244,7 +245,7 @@ function shell(body){
  <div class="ov" data-a="menu"></div>
  <aside><div class="me">${avatar(me)}<div><b>${esc(me.name)}</b><div class="mut">${rolesTxt(me)}</div></div></div>
  <nav>${nav.map(n=>`<button class="${cur===n[0]?'on':''}" data-a="go" data-i="${n[0]}">${ic(n[1])}${n[2]}</button>`).join('')}<button data-a="logout" style="color:var(--red)">${ic('out')}تسجيل الخروج</button></nav></aside>
- <main>${offline?'<div class="card">أنت غير متصل: بتشوف آخر بيانات اتحملت، والتعديلات هتشتغل لما النت يرجع.</div>':''}${body}</main><nav class="bn">${nav.filter(n=>BN.includes(n[0])).map(n=>`<button class="${cur===n[0]?'on':''}" data-a="go" data-i="${n[0]}">${ic(n[1])}<small>${n[3]}</small></button>`).join('')}</nav>`}
+ <main>${modeBar()}${offline?'<div class="card">أنت غير متصل: بتشوف آخر بيانات اتحملت، والتعديلات هتشتغل لما النت يرجع.</div>':''}${body}</main><nav class="bn">${nav.filter(n=>BN.includes(n[0])).map(n=>`<button class="${cur===n[0]?'on':''}" data-a="go" data-i="${n[0]}">${ic(n[1])}<small>${n[3]}</small></button>`).join('')}</nav>`}
 
 function home(){
  const news=[...S.news].sort((a,b)=>b.date.localeCompare(a.date));
@@ -426,7 +427,7 @@ function memberV(){
 /* ---------- حسابي ---------- */
 function profile(){
  const m=isM(),ids=mids(),bs=ids.flatMap(bOf),pts=X.pts.filter(p=>ids.includes(p.member_id)).slice().reverse(),att=X.att.filter(r=>ids.includes(r.member_id)).sort((a,b)=>String(b.meeting_date).localeCompare(String(a.meeting_date))),sq=ids.map(sqOf).find(Boolean),ev=(()=>{const e=X.pts.filter(p=>ids.includes(p.member_id)&&p.kind==='eval');return e.length?e.reduce((a,p)=>a+p.rating,0)/e.length:null})();
- return`${H('user','حسابي الشخصي')}<div class="card"><div class="row" style="gap:14px;margin:0">${avatar(me,'l')}<div class="grow"><h3>${esc(me.name)}</h3><div class="mut">الرقم التعريفي: ${esc(me.id)}</div><div class="mut">${rolesTxt(me)}${sq?' · طليعة '+esc(sq.name):''}</div>${scarfChip(me)}
+ return`${H('user','حسابي الشخصي')}<div class="card"><div class="row" style="gap:14px;margin:0">${avatar(me,'l')}<div class="grow"><h3>${esc(me.name)}</h3><div class="mut">الرقم التعريفي: <b dir="ltr">${esc(gid(me.id))}</b> ${B('myQr','رمز QR','','','s')}</div><div class="mut">${rolesTxt(me)}${sq?' · طليعة '+esc(sq.name):''}</div>${scarfChip(me)}
  ${bs.length?bs.map(b=>`<span class="chip">${esc(b.badge)} · ${fmt(b.awarded_on)}</span>`).join(''):'<div class="mut">لا توجد شارات بعد</div>'}</div></div></div>
  ${m?`<div class="stats f4"><div class="stat"><b>${ids.reduce((a,i)=>a+ptsOf(i),0)}</b>النقاط</div><div class="stat"><b>${pct(attIds(ids))}</b>الحضور</div><div class="stat"><b>${ev==null?'—':ev.toFixed(1)}</b>التقييم</div><div class="stat"><b>${X.done.filter(d=>ids.includes(d.member_id)&&d.status==='approved').length}</b>تحديات</div></div>`:''}
  <div class="card"><div class="mut">اللقب</div><div>${esc(me.nick)||'—'}</div><div class="mut">رقم الهاتف</div><div><bdi>${esc(me.phone)||'—'}</bdi></div><div class="mut">العنوان</div><div>${esc(me.address)||'—'}</div><div class="mut">تاريخ الميلاد</div><div>${me.birth?fmt(me.birth):'—'}</div><div class="mut">المرحلة الدراسية</div><div>${esc(me.grade)||'—'}</div><div class="mut">العمر</div><div>${esc(me.age)||'—'}</div><div class="mut">جهة الطوارئ</div><div>${esc(me.ename)||'—'} <bdi>${esc(me.ephone)}</bdi></div><div class="mut">ملاحظات صحية</div><div>${esc(me.health)||'—'}</div>
@@ -492,7 +493,7 @@ function adminV(){if(!me.owner)return empty('gear','للمدير فقط');
  return H('gear','لوحة التحكم')+charts()
  +H('users','الفرق',B('tmForm','إضافة فريق','plus'))+`<div class="card">${TEAMS.map(t=>`<div class="mem"><span class="chip" style="background:${t.c||'#2b7f95'};color:#fff;min-width:28px">&nbsp;</span><div class="grow"><h3>${esc(t.n)}</h3><div class="mut">${cntOf(t.k,'members')} فرد · ${cntOf(t.k,'leaders')} خادم</div></div><div class="row">${B('tmForm','تعديل','edit',t.k,'s')}${cntOf(t.k,'members')+cntOf(t.k,'leaders')===0?`<button class="btn sm d" data-a="tmDel" data-i="${t.k}">${ic('trash')}</button>`:''}</div></div>`).join('')}</div>`
  +H('badge','قائمة الشارات',B('bcForm','إضافة شارة','plus'))+`<div class="card">${X.cat.map(c=>`<div class="mem"><div class="grow"><h3>${esc(c.name)}</h3><div class="mut">ممنوحة لـ ${X.mb.filter(b=>b.badge===c.name).length}</div></div><div class="row">${B('bcForm','تعديل الاسم','edit',c.name,'s')}<button class="btn sm d" data-a="bcDel" data-i="${esc(c.name)}">${ic('trash')}</button></div></div>`).join('')||'<div class="mut">لا توجد شارات</div>'}</div>`
- +H('key','الحسابات',B('memForm','إنشاء حساب','plus'))+`<div class="card">${us.map(u=>`<div class="mem"><div class="grow"><h3>${esc(u.name)}</h3><div class="mut">${esc(u.id)} · ${rolesTxt(u)}</div></div><div class="row">${B('member','الملف','user',u.id,'s')}${B('memForm','تعديل','edit',u.id,'s')}${B('pwForm','كلمة المرور','key',u.id,'s')}</div></div>`).join('')}</div>`}
+ +H('key','الحسابات',B('memForm','إنشاء حساب','plus'))+`<div class="card">${us.map(u=>`<div class="mem"><div class="grow"><h3>${esc(u.name)}</h3><div class="mut"><span dir="ltr">${esc(gid(u.id))}</span> · ${rolesTxt(u)}</div></div><div class="row">${B('member','الملف','user',u.id,'s')}${B('memForm','تعديل','edit',u.id,'s')}${B('pwForm','كلمة المرور','key',u.id,'s')}</div></div>`).join('')}</div>`}
 
 /* ---------- الإجراءات ---------- */
 const A={
@@ -521,7 +522,7 @@ const A={
   if(u&&u.linked){if(!(u.role==='member'&&(OG()||leaderIn(u.team))))return alert('الصفة الإضافية بيعدّلها المدير من حساب الشخص الأساسي');
    const tu=u;form('الخادم المسؤول: '+esc(tu.name)+' ('+esc(tName(tu.team))+')',[{k:'khadem',l:'الخادم المسؤول',t:'select',o:[['','— بدون —'],...S.users.filter(x=>x.team===tu.team&&isStaff(x)).map(x=>[x.linked||x.id,esc(x.name)])]}],{khadem:tu.khadem||''},o=>{if(!canEditU(tu))return'غير مصرح';tu.khadem=o.khadem||''});return}
   const f=[{k:'name',l:'الاسم',r:1}];
-  if(!u)f.push({k:'id',l:'الرقم التعريفي',r:1},{k:'pw',l:'كلمة مرور مبدئية',t:'password',r:1});
+  if(!u)f.push({k:'id',l:'الرقم التعريفي (اتركه فارغًا ليتولد تلقائيًا حسب الصفة والفريق، مثل MT1001)'},{k:'pw',l:'كلمة مرور مبدئية',t:'password',r:1});
   if(u&&me.owner&&u.id!==me.id)f.push({k:'newid',l:'الرقم التعريفي (تغييره يغيّر بيانات دخول العضو)'});
   f.push({k:'nick',l:'اللقب'},...SCARF_F,{k:'note',l:'ملاحظات القائد على التقدم',t:'textarea'},{k:'ename',l:'اسم جهة اتصال الطوارئ'},{k:'ephone',l:'هاتف الطوارئ',t:'tel'},{k:'health',l:'ملاحظات صحية مهمة',t:'textarea'});
   const tk0=u?u.team:teamK,canStaff=OG()||leaderIn(tk0);
@@ -540,7 +541,7 @@ const A={
    if(u&&me.owner&&o.newid&&norm(o.newid)!==u.id&&u.id!==me.id){const nid=norm(o.newid);if(!okId(nid))return'الرقم التعريفي أرقام أو حروف إنجليزية فقط (2 على الأقل)';if(S.users.some(x=>x.id===nid))return'هذا الرقم مستخدم بالفعل';const rr=await db.rpc('fanar_change_id',{old_id:u.id,new_id:nid});if(rr.error)return'تعذّر تغيير الرقم: '+rr.error.message;await loadAll();await loadPay();u=S.users.find(x=>x.id===nid)||u}
    if(u){if(!canEditU(u))return'غير مصرح';Object.assign(u,{khadem:kh,name:o.name,nick:o.nick,badges:b,has_scarf:sc.has_scarf,scarf_count:sc.scarf_count,team,role,note:o.note,ename:o.ename,ephone:o.ephone,health:o.health});Object.assign(u,{phone:o.phone,address:o.address,age:o.age,birth:o.birth,grade:o.grade});if(me.owner)u.gl=o.gl==='1';if(me.owner)syncExtras(u,o);return}
    if(!canAdd(team))return'غير مصرح';
-   const nid=norm(o.id);if(!okId(nid))return'الرقم التعريفي أرقام أو حروف إنجليزية فقط (2 على الأقل)';
+   let nid=norm(o.id);if(!nid){const g=await db.rpc('fz_next_id',{p_role:role,p_team:team,p_gl:!!(me.owner&&o.gl==='1')});if(g.error||!g.data)return'تعذّر توليد الرقم التعريفي';nid=g.data}if(!okId(nid))return'الرقم التعريفي أرقام أو حروف إنجليزية فقط (2 على الأقل)';
    if(S.users.some(x=>x.id===nid))return'هذا الرقم التعريفي مستخدم بالفعل';
    let nu;try{nu=await mkUser({...o,id:nid,team,role})}catch(e){return'تعذّر إنشاء الحساب: '+(e.message||'')}nu.nick=o.nick;nu.khadem=kh;nu.badges=b;nu.has_scarf=sc.has_scarf;nu.scarf_count=sc.scarf_count;Object.assign(nu,{note:o.note,ename:o.ename,ephone:o.ephone,health:o.health});Object.assign(nu,{phone:o.phone,address:o.address,age:o.age,birth:o.birth,grade:o.grade});if(me.owner&&o.gl==='1')nu.gl=true;S.users.push(nu);if(me.owner)syncExtras(nu,o)});
   if(me.owner){const hid=[],M=$('#modal'),btn=document.createElement('button');btn.type='button';btn.className='btn s';btn.textContent='+ إضافة صفة أخرى';
@@ -580,7 +581,7 @@ Object.assign(A,{
  backTeam(k){view='teams';teamK=k;memberK=null;tab='members';render();scrollTo(0,0)},
  attend(id){if(!canAtt(teamK))return;const mem=kids(teamK);if(!mem.length){alert('أضف أفرادًا للفريق أولًا');return}const m=id?S.meetings.find(x=>x.id===id):null;
   $('#modal').innerHTML=`<div class="md"><div><h3>${m?'تعديل':'تسجيل'} حضور ${esc(tName(teamK))}</h3><form data-f="attend"><input type="hidden" name="mid" value="${m?m.id:''}"><label>تاريخ الاجتماع</label><input type="date" name="d" required value="${m?m.date:today()}">
-  <label>الحاضرون (غير المحدد = غائب)</label>${mem.map(u=>`<label class="chk"><input type="checkbox" name="p" value="${esc(u.id)}" ${!m||m.present.includes(u.id)?'checked':''}> ${esc(u.name)}</label>`).join('')}
+  <label>تسجيل سريع بالرقم التعريفي أو QR</label><div class="row" style="margin:0"><input id="scanId" dir="ltr" placeholder="GT0001" style="flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();document.querySelector('[data-a=scanAdd]').click()}"><button type="button" class="btn s" data-a="scanAdd">تسجيل</button><button type="button" class="btn s" data-a="scanCam">📷 مسح</button></div><div id="scanMsg" class="mut"></div><video id="scanVid" playsinline muted style="display:none;width:100%;border-radius:12px;margin:6px 0"></video><label>الحاضرون (غير المحدد = غائب)</label>${mem.map(u=>`<label class="chk"><input type="checkbox" name="p" value="${esc(u.id)}" ${!m||m.present.includes(u.id)?'checked':''}> ${esc(u.name)}</label>`).join('')}
   <div class="row" style="margin-top:14px"><button class="btn">حفظ</button><button type="button" class="btn s" data-a="close">إلغاء</button></div></form></div></div>`},
  /* طلائع */
  sqForm(id){const s=X.sq.find(x=>x.id===id);if(!canTeam(s?s.team:teamK))return;const tk=s?s.team:teamK;
@@ -670,6 +671,23 @@ Object.assign(A,{
 
 Object.assign(A,{myPw(){form('تغيير كلمة المرور',[{k:'p1',l:'كلمة المرور الجديدة (6 أحرف على الأقل)',t:'password',r:1},{k:'p2',l:'أعد كتابتها',t:'password',r:1}],{},async o=>{if(o.p1.length<6)return'6 أحرف على الأقل';if(o.p1!==o.p2)return'كلمتا المرور غير متطابقتين';const{error}=await db.auth.updateUser({password:o.p1});if(error)return'تعذّر التغيير: '+error.message;alert('تم تغيير كلمة المرور')})}});
 Object.assign(A,{async clearLog(){if(!me.owner)return;if(!confirm('تفريغ سجل الدخول والخروج بالكامل؟ ده مش هيأثر على أي بيانات تانية ومش هيترجّع.'))return;const{error}=await db.from('login_log').delete().gte('at','1970-01-01');if(error){alert('تعذّر التفريغ: '+error.message);return}LOGS=[];render()}});
+
+function loadQR(){return window.qrcode?Promise.resolve():new Promise((ok,no)=>{const x=document.createElement('script');x.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';x.onload=ok;x.onerror=no;document.head.appendChild(x)})}
+function scanHit(raw){const msg=$('#scanMsg');if(!msg)return;const v=norm(String(raw||'').replace(/^fanar:/i,'')),r=kids(teamK).find(u=>u.id===v||u.linked===v);
+ if(!r){msg.textContent='✗ '+gid(v)+' مش مخدوم في الفريق ده';return}
+ const c=[...document.querySelectorAll('#modal [name=p]')].find(x=>x.value===r.id);if(c){c.checked=true;msg.textContent='✓ '+r.name+' حاضر'}}
+Object.assign(A,{
+ async myQr(){$('#modal').innerHTML='<div class="md"><div><h3>رمزي (QR)</h3><div id="qrbox" class="mut">جاري التحميل…</div><div class="row" style="margin-top:14px"><button type="button" class="btn s" data-a="close">إغلاق</button></div></div></div>';
+  try{await loadQR();const q=qrcode(0,'M');q.addData('FANAR:'+me.id);q.make();$('#qrbox').innerHTML='<div style="background:#fff;padding:12px;border-radius:12px;display:inline-block">'+q.createSvgTag(6,0)+'</div><div dir="ltr" style="font-weight:700;margin-top:8px">'+esc(gid(me.id))+'</div>'}
+  catch(e){$('#qrbox').innerHTML='تعذّر تحميل مكتبة الـ QR (تأكد من الاتصال). رقمك: <b dir="ltr">'+esc(gid(me.id))+'</b>'}},
+ scanAdd(){const i=$('#scanId');if(!i)return;scanHit(i.value);i.value='';i.focus()},
+ async scanCam(){const msg=$('#scanMsg'),vid=$('#scanVid');if(!('BarcodeDetector' in window)){msg.textContent='المتصفح ده مش بيدعم مسح الـ QR، اكتب الرقم التعريفي بدل كده';return}
+  try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});vid.srcObject=st;vid.style.display='block';await vid.play();const det=new BarcodeDetector({formats:['qr_code']});let last='';
+   const tick=async()=>{if(!document.contains(vid)){st.getTracks().forEach(t=>t.stop());return}
+    try{const r=await det.detect(vid);if(r[0]&&r[0].rawValue!==last){last=r[0].rawValue;scanHit(last)}}catch(_){}setTimeout(tick,400)};tick()}
+  catch(e){msg.textContent='تعذّر فتح الكاميرا: اسمح للمتصفح باستخدامها أو اكتب الرقم'}}
+});
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='modeSel'){MODE=e.target.value;try{localStorage.setItem('fanar_mode_'+me.id,MODE)}catch(_){}view='home';teamK=null;memberK=null;render()}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
  if(a==='del'){const col=b.dataset.j,id=b.dataset.i;if(!can(col,id))return;ask('هل أنت متأكد من الحذف؟',()=>{S[col]=S[col].filter(x=>x.id!==id);S.images=S.images.filter(x=>x.id!==id);if(col==='users'){S.users=S.users.filter(x=>x.linked!==id);S.meetings.forEach(m=>m.present=m.present.filter(p=>p!==id))}});return}
  A[a]&&A[a](b.dataset.i,b.dataset.j,b)});
