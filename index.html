@@ -757,5 +757,6 @@ if(dp){dp.prompt();try{await dp.userChoice}catch(_){}dp=null;set(0)}else if(ios)
 })();
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=7').catch(()=>{}));
 </script>
+<script>document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&(e.code==='KeyU'||String(e.key).toLowerCase()==='u'))e.preventDefault()},true);</script>
 </body>
 </html>
