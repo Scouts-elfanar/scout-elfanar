@@ -313,7 +313,7 @@ const upsert=(arr,id,o)=>{const x=arr.find(i=>i.id===id);x?Object.assign(x,o):ar
 /* ===================== v6: النظام الموسّع ===================== */
 Object.assign(IC,{trophy:'<path d="M8 4h8v5a4 4 0 01-8 0V4z"/><path d="M8 6H4v2a3 3 0 003 3M16 6h4v2a3 3 0 01-3 3M12 13v4M8 20h8"/>',gear:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3z"/>',link:'<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',file:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',play:'<path d="M8 5l11 7-11 7z"/>',img:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M4 18l5-5 4 4 3-3 4 4"/>',badge:'<circle cx="12" cy="9" r="5"/><path d="M8.5 13.5L7 21l5-3 5 3-1.5-7.5"/>',folder:'<path d="M3 6a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V6z"/>',key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>',chart:'<path d="M4 20V4M4 20h16M8 16v-5M13 16V8M18 16v-3"/>'});
 const ICO={scouts:'tent',guides:'tent',adv:'compass',rovers:'mountain'};
-const X={sq:[],sm:[],pts:[],chs:[],done:[],cat:[],mb:[],att:[],lf:[],li:[],cnt:[],rp:[],honor:{}};
+const X={sq:[],sm:[],pts:[],chs:[],done:[],cat:[],mb:[],att:[],lf:[],li:[],cnt:[],rp:[],fu:[],fw:null,honor:{}};
 const resetX=()=>{Object.keys(X).forEach(k=>X[k]=k==='honor'?{}:[])};
 let memberK=null,hScope='all',libF='all',libQ='',chTab='now';
 const SU={};
@@ -322,10 +322,10 @@ const qd=(t,o)=>{let r=db.from(t).select('*');if(o)r=r.order(o);return r.then(x=
 function teamCss(){let s=document.getElementById('tcss');if(!s){s=document.createElement('style');s.id='tcss';document.head.appendChild(s)}
  s.textContent=TEAMS.filter(t=>t.c).map(t=>`.t-${t.k}{--t:${t.c}}`).join('')+`@media(prefers-color-scheme:dark){${TEAMS.filter(t=>t.c).map(t=>`.t-${t.k}{--t:color-mix(in srgb,${t.c} 65%,#fff)}`).join('')}}`}
 async function loadX(){if(!me||!db)return;
- const [tm,sq,sm,pts,chs,dn,cat,mb,att,lf,li,cnt,rp]=await Promise.all([qd('fz_teams','sort'),qd('fz_squads','created_at'),qd('fz_squad_members'),qd('fz_points','created_at'),qd('fz_challenges','starts'),qd('fz_challenge_done'),qd('fz_badge_catalog','name'),qd('fz_member_badges'),qd('attendance','meeting_date'),qd('fz_lib_folders','name'),qd('fz_lib_items','created_at'),db.rpc('fz_team_counts').then(r=>r.error?null:r.data,()=>null),qd('fz_challenge_replies','created_at')]);
+ const [tm,sq,sm,pts,chs,dn,cat,mb,att,lf,li,cnt,rp,fu,fw]=await Promise.all([qd('fz_teams','sort'),qd('fz_squads','created_at'),qd('fz_squad_members'),qd('fz_points','created_at'),qd('fz_challenges','starts'),qd('fz_challenge_done'),qd('fz_badge_catalog','name'),qd('fz_member_badges'),qd('attendance','meeting_date'),qd('fz_lib_folders','name'),qd('fz_lib_items','created_at'),db.rpc('fz_team_counts').then(r=>r.error?null:r.data,()=>null),qd('fz_challenge_replies','created_at'),qd('fz_followups','week'),db.rpc('fz_followup_week').then(r=>r.error?null:r.data,()=>null)]);
  if(!me)return;
- if(tm&&tm.length){TEAMS=tm.map(t=>({k:t.k,n:t.name,i:ICO[t.k]||'users',c:t.color,l:t.logo||''}));teamCss()}
- const set=(k,v)=>{if(v)X[k]=v};set('sq',sq);set('sm',sm);set('pts',pts);set('chs',chs);set('done',dn);set('cat',cat);set('mb',mb);set('att',att);set('lf',lf);set('li',li);set('cnt',cnt);set('rp',rp);
+ if(tm&&tm.length){TEAMS=tm.map(t=>({k:t.k,n:t.name,i:ICO[t.k]||'users',c:t.color,l:t.logo||'',d:t.id_letter||''}));teamCss()}
+ const set=(k,v)=>{if(v)X[k]=v};set('sq',sq);set('sm',sm);set('pts',pts);set('chs',chs);set('done',dn);set('cat',cat);set('mb',mb);set('att',att);set('lf',lf);set('li',li);set('cnt',cnt);set('rp',rp);set('fu',fu);if(fw)X.fw=fw;
  if(!$('#modal').innerHTML)render()}
 const hTeams=()=>TEAMS.filter(t=>inTeam(t.k));
 function fixScope(){const L=hTeams();if(L.length&&!L.some(t=>t.k===hScope))hScope=(L.find(t=>t.k===me.team)||L[0]).k}
@@ -389,6 +389,18 @@ function squadsTab(ct){const L=X.sq.filter(s=>s.team===teamK),mem=kids(teamK),in
   return`<div class="card"><div class="row sp"><h3>${ic('users')} ${esc(s.name)}</h3><span class="chip g">${ms.length} فرد</span></div><div class="mut">قائد الطليعة: ${s.leader_id?esc(uName(s.leader_id)):'لم يُحدد'}</div><div>${ms.map(u=>`<span class="chip ${u.id===s.leader_id?'g':''}">${esc(u.name)}</span>`).join('')||'<span class="mut">لا يوجد أفراد</span>'}</div>${ct?`<div class="row">${B('sqMem','الأفراد','users',s.id,'s')}${B('sqForm','تعديل','edit',s.id,'s')}<button class="btn sm d" data-a="sqDel" data-i="${s.id}">${ic('trash')}</button></div>`:''}</div>`}).join(''):empty('users','لا توجد طلائع في هذا الفريق'+(ct?'. أنشئ أول طليعة.':'')))
  +(L.length&&mem.some(u=>!inSq.has(u.id))?`<div class="card"><div class="mut">بدون طليعة</div>${mem.filter(u=>!inSq.has(u.id)).map(u=>`<span class="chip">${esc(u.name)}</span>`).join('')}</div>`:'')}
 
+function fuTab(){const fw=X.fw;
+ if(!fw)return empty('check','تعذّر تحميل بيانات الافتقاد. حدّث الصفحة.');
+ const open=!!fw.open,wk=fw.week,free=OG()||leaderIn(teamK),mem=kids(teamK).filter(u=>free||u.khadem===me.id),ids=new Set(mem.map(u=>u.id)),
+  mine=X.fu.filter(r=>r.team===teamK&&ids.has(r.member_id)),rows=mine.filter(r=>r.week===wk),by=id=>rows.find(r=>r.member_id===id),
+  mayRec=free||open,nDone=rows.filter(r=>r.visited).length;
+ const head=`<div class="card"><div class="row sp"><h3>${ic('check')} افتقاد هذا الأسبوع</h3><span class="chip ${open?'g':''}">${open?'مفتوح':'مقفول'}</span></div><div class="mut">أسبوع الجمعة ${fmt(wk)} · التسجيل من الجمعة لحد الثلاثاء 12 بليل${!open&&!free?' · مقفول دلوقتي، والنتايج للعرض فقط':''}</div><div class="pct">${nDone} من ${mem.length}</div>${mem.length?`<div class="bar"><i style="width:${Math.round(nDone/mem.length*100)}%"></i></div>`:''}</div>`;
+ const list=mem.length?`<div class="card">${mem.map(u=>{const r=by(u.id),st=r?(r.visited?'<span class="chip g">تم الافتقاد ✓</span>':'<span class="chip" style="background:#a8382a;color:#fff">لم يتم ✗</span>'):'<span class="chip">لم يُسجَّل بعد</span>',kh=free?`<div class="mut">${u.khadem?'الخادم: '+esc(uName(u.khadem)):'غير مسند لخادم'}</div>`:'';
+  return`<div class="mem"><div class="grow"><h3>${esc(u.name)}</h3>${kh}${st}${r&&!r.visited&&r.reason?`<div class="mut">السبب: ${esc(r.reason)}</div>`:''}</div>${mayRec?`<div class="row">${B('fuOk','تم','check',u.id,'s')}<button class="btn sm d" data-a="fuNo" data-i="${u.id}">لم يتم ✗</button></div>`:''}</div>`}).join('')}</div>`:empty('users',free?'لا يوجد مخدومين في هذا الفريق':'لا يوجد مخدومين مسندين إليك. القائد أو المدير بيسندهم من تعديل بيانات المخدوم.');
+ const prev=[...new Set(mine.filter(r=>r.week!==wk).map(r=>r.week))].sort().reverse().slice(0,4);
+ const hist=prev.length?H('cal','الأسابيع السابقة')+prev.map(w=>{const rr=mine.filter(r=>r.week===w),no=rr.filter(r=>!r.visited);return`<div class="card"><h3>أسبوع ${fmt(w)}</h3><div class="mut">تم افتقاد ${rr.length-no.length} من ${rr.length} مسجّل</div>${no.map(r=>`<div class="mut">${esc(uName(r.member_id))}: ${esc(r.reason||'')}</div>`).join('')}</div>`}).join(''):'';
+ return head+list+hist}
+
 function attendTab(){const ms=S.meetings.filter(m=>m.team===teamK).sort((a,b)=>b.date.localeCompare(a.date)),mem=kids(teamK),rows=X.att.filter(r=>r.team===teamK),tp=rows.length?Math.round(rows.filter(r=>r.present).length/rows.length*100):null;
  return`<div class="row" style="margin:0 0 10px">${canAtt(teamK)?B('attend','تسجيل اجتماع جديد','check'):''}</div><div class="card"><div class="mut">متوسط حضور الفريق</div><div class="pct">${pct(tp)}</div>${tp==null?'':`<div class="bar"><i style="width:${tp}%"></i></div>`}<div class="mut">عدد الاجتماعات: ${ms.length}</div></div>`
  +H('users','حضور الأفراد')+`<div class="card">${mem.map(u=>{const a=X.att.filter(r=>r.member_id===u.id),p=a.length?Math.round(a.filter(r=>r.present).length/a.length*100):null;return`<div class="mem"><div class="grow"><h3>${esc(u.name)}</h3><div class="mut">حضر ${a.filter(r=>r.present).length} من ${a.length}</div>${p==null?'':`<div class="bar"><i style="width:${p}%"></i></div>`}</div><div class="pct" style="font-size:20px">${pct(p)}</div>${B('member','السجل','',u.id,'s')}</div>`}).join('')||'<div class="mut">لا يوجد أفراد</div>'}</div>`
@@ -407,9 +419,10 @@ function team(){
  if(tab==='lessons')body=(ct?`<div class="row" style="margin:0 0 10px">${B('lessonForm','إضافة درس مشروح','plus')}</div>`:'')+(ls.length?ls.map(l=>`<div class="card"><h3>${ic('book')} ${esc(l.title)}</h3>${pic(l.id)}<p style="white-space:pre-wrap">${esc(l.text)}</p>${link(l.link)}${ED('lessonForm','lessons',l.id,ct)}</div>`).join(''):empty('book','لا توجد دروس لهذا الفريق بعد'+(ct?'. أضف أول درس مشروح.':'')));
  else if(tab==='squads')body=squadsTab(ct);
  else if(tab==='attend'&&ct)body=attendTab();
+ else if(tab==='followup'&&ct)body=fuTab();
  else body=(ca||ct?`<div class="row" style="margin:0 0 10px">${ca?B('memForm','إضافة عضو','plus'):''}${canAtt(teamK)?B('attend','تسجيل حضور','check','','s'):''}</div>`:'')+
   (all.length?`<div class="card">${all.map(u=>{const p=u.role==='member'?pctOf(u):null;return`<div class="mem">${avatar(u)}<div class="grow"><h3><span class="lk" data-a="member" data-i="${u.id}">${esc(u.name)}</span> ${isStaff(u)?`<span class="chip g">${rl(u)}</span>`:''}</h3><div class="mut">${u.nick?'اللقب: '+esc(u.nick):'بدون لقب'}</div>${(u.linked||S.users.some(x=>x.linked===u.id))?`<div class="mut">${rolesTxt(personOf(u))}</div>`:''}${ct&&u.note?`<div class="mut">ملاحظة القائد: ${esc(u.note)}</div>`:''}${(u.badges||[]).map(b=>`<span class="chip">${esc(b)}</span>`).join('')}${scarfChip(u)}${ct&&p!==null?`<div class="mut">نسبة الحضور: ${p}%</div>`:''}</div><div class="row">${B('member','الملف','user',u.id,'s')}${canEditU(u)?B('memForm','تعديل','edit',u.id,'s'):''}${isK()&&canSeeU(u)?B('emg','المعلومات','phone',u.id,'s'):''}${canEditU(u)?B('noteForm','ملاحظات القائد','edit',u.id,'s'):''}${can('users',u.id)?`<button class="btn sm d" data-a="del" data-j="users" data-i="${u.id}">${ic('trash')}</button>`:''}</div></div>`}).join('')}</div>`:empty('users','لا يوجد أعضاء في هذا الفريق بعد'));
- const tb=[['lessons','الدروس'],['members','الأعضاء'],['squads','الطلائع']];if(ct)tb.push(['attend','الحضور']);
+ const tb=[['lessons','الدروس'],['members','الأعضاء'],['squads','الطلائع']];if(ct)tb.push(['attend','الحضور'],['followup','الافتقاد']);
  return`<div class="tw t-${teamK}"><div class="row" style="margin:0 0 6px">${B('go','الفرق','','teams','s')}${ct?B('report','تقرير الحضور الشهري','up',teamK,'s'):''}</div>${tlogo(teamK)}${H(t.i,esc(t.n))}
  <div class="card"><div class="mut">${mrec?'نسبة حضورك في هذا الفريق':'عدد الاجتماعات المسجّلة'}</div>${stat}</div>
  <div class="tabs">${tb.map(x=>`<button class="btn ${tab===x[0]?'':'s'}" data-a="tab" data-i="${x[0]}">${x[1]}</button>`).join('')}</div>${body}</div>`}
@@ -670,7 +683,7 @@ Object.assign(A,{
  liDel(id){const i=X.li.find(x=>x.id===id);if(!i||!libCan(i.team))return;cf('حذف هذا المحتوى؟',async()=>{const r=await db.from('fz_lib_items').delete().eq('id',id);if(r.error)return'تعذّر الحذف';if(i.path)await db.storage.from('library').remove([i.path]);await loadX()})},
  /* إدارة */
  tmForm(k){if(!me.owner)return;const t=k&&TEAMS.find(x=>x.k===k);
-  form(t?'تعديل الفريق':'إضافة فريق',[{k:'name',l:'اسم الفريق',r:1},{k:'color',l:'اللون',t:'color'},{k:'logo',l:'صورة/شعار الفريق (اختياري)',t:'file',mx:256,pub:1}],{name:t?t.n:'',color:t&&t.c||'#2b7f95',logo:t&&t.l||''},o=>rpcF('fz_team_save',{p_k:t?t.k:'t'+uid().slice(0,6),p_name:o.name,p_color:o.color,p_logo:/^https:\/\//.test(o.logo||'')?o.logo:null}))},
+  form(t?'تعديل الفريق':'إضافة فريق',[{k:'name',l:'اسم الفريق',r:1},{k:'color',l:'اللون',t:'color'},{k:'letter',l:'حرف الرقم التعريفي (حرف إنجليزي واحد، مثال: s)',r:1},{k:'logo',l:'صورة/شعار الفريق (اختياري)',t:'file',mx:256,pub:1}],{name:t?t.n:'',color:t&&t.c||'#2b7f95',letter:t&&t.d||'',logo:t&&t.l||''},o=>rpcF('fz_team_save',{p_k:t?t.k:'t'+uid().slice(0,6),p_name:o.name,p_color:o.color,p_letter:(o.letter||'').trim(),p_logo:/^https:\/\//.test(o.logo||'')?o.logo:null}))},
  tmDel(k){cf('حذف الفريق؟',()=>rpcF('fz_team_del',{p_k:k}))},
  pwForm(id){if(!me.owner)return;const u=S.users.find(x=>x.id===id);if(!u)return;
   form('كلمة مرور جديدة: '+esc(u.name),[{k:'pw',l:'كلمة المرور (6 أحرف على الأقل)',t:'password',r:1}],{},async o=>{if(o.pw.length<6)return'6 أحرف على الأقل';const e=await rpcF('fz_set_password',{p_id:id,p_pw:o.pw});if(e)return e;alert('تم تغيير كلمة المرور')})}
@@ -718,6 +731,11 @@ Object.assign(A,{async pushOn(){
   alert(r.error?'تعذّر التفعيل: '+r.error.message:'تم تفعيل الإشعارات على التليفون ده.')}
  catch(e){alert('تعذّر التفعيل: '+(e.message||e))}}});
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='modeSel'){MODE=e.target.value;try{localStorage.setItem('fanar_mode_'+me.id,MODE)}catch(_){}view='home';teamK=null;memberK=null;render()}});
+Object.assign(A,{
+ fuOk(id){rpcDo('fz_followup_set',{p_member:id,p_visited:true,p_reason:null})},
+ fuNo(id){const u=S.users.find(x=>x.id===id);if(!u)return;const r=X.fu.find(x=>x.member_id===id&&X.fw&&x.week===X.fw.week);
+  form('سبب عدم الافتقاد: '+esc(u.name),[{k:'reason',l:'اكتب سبب عدم الافتقاد',t:'textarea',r:1}],{reason:r&&!r.visited?(r.reason||''):''},o=>{const t=(o.reason||'').trim();if(!t)return'اكتب سبب عدم الافتقاد';return rpcF('fz_followup_set',{p_member:id,p_visited:false,p_reason:t})})}
+});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
  if(a==='del'){const col=b.dataset.j,id=b.dataset.i;if(!can(col,id))return;ask('هل أنت متأكد من الحذف؟',()=>{S[col]=S[col].filter(x=>x.id!==id);S.images=S.images.filter(x=>x.id!==id);if(col==='users'){S.users=S.users.filter(x=>x.linked!==id);S.meetings.forEach(m=>m.present=m.present.filter(p=>p!==id))}});return}
  A[a]&&A[a](b.dataset.i,b.dataset.j,b)});
@@ -755,7 +773,7 @@ addEventListener('appinstalled',()=>{dp=null;set(0)});
 document.addEventListener('click',async e=>{if(!e.target.closest('#inst'))return;
 if(dp){dp.prompt();try{await dp.userChoice}catch(_){}dp=null;set(0)}else if(ios)alert('لتثبيت التطبيق على الأيفون: اضغط زر المشاركة (⬆) في Safari ثم «إضافة إلى الشاشة الرئيسية».');else alert('افتح قائمة المتصفح واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».')});
 })();
-if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=7').catch(()=>{}));
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=17').catch(()=>{}));
 </script>
 <script>document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&(e.code==='KeyU'||String(e.key).toLowerCase()==='u'))e.preventDefault()},true);</script>
 </body>
