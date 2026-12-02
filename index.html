@@ -510,7 +510,7 @@ function libV(){
 /* ---------- لوحة التحكم (المدير) ---------- */
 function adminV(){if(!me.owner)return empty('gear','للمدير فقط');
  const us=S.users.filter(u=>!u.linked).sort((a,b)=>(a.team||'').localeCompare(b.team||'')||(isStaff(a)?0:1)-(isStaff(b)?0:1));
- return H('gear','لوحة التحكم')+charts()
+ return H('gear','لوحة التحكم',B('gcFiles','تنظيف الملفات','trash','','s'))+charts()
  +H('users','الفرق',B('tmForm','إضافة فريق','plus'))+`<div class="card">${TEAMS.map(t=>`<div class="mem"><span class="chip" style="background:${t.c||'#2b7f95'};color:#fff;min-width:28px">&nbsp;</span><div class="grow"><h3>${esc(t.n)}</h3><div class="mut">${cntOf(t.k,'members')} فرد · ${cntOf(t.k,'leaders')} خادم</div></div><div class="row">${B('tmForm','تعديل','edit',t.k,'s')}${cntOf(t.k,'members')+cntOf(t.k,'leaders')===0?`<button class="btn sm d" data-a="tmDel" data-i="${t.k}">${ic('trash')}</button>`:''}</div></div>`).join('')}</div>`
  +H('badge','قائمة الشارات',B('bcForm','إضافة شارة','plus'))+`<div class="card">${X.cat.map(c=>`<div class="mem"><div class="grow"><h3>${esc(c.name)}</h3><div class="mut">ممنوحة لـ ${X.mb.filter(b=>b.badge===c.name).length}</div></div><div class="row">${B('bcForm','تعديل الاسم','edit',c.name,'s')}<button class="btn sm d" data-a="bcDel" data-i="${esc(c.name)}">${ic('trash')}</button></div></div>`).join('')||'<div class="mut">لا توجد شارات</div>'}</div>`
  +H('key','الحسابات',B('memForm','إنشاء حساب','plus'))+`<div class="card">${us.map(u=>`<div class="mem"><div class="grow"><h3>${esc(u.name)}</h3><div class="mut"><span dir="ltr">${esc(gid(u.id))}</span> · ${rolesTxt(u)}</div></div><div class="row">${B('member','الملف','user',u.id,'s')}${B('memForm','تعديل','edit',u.id,'s')}${B('pwForm','كلمة المرور','key',u.id,'s')}${B('resetDev','فك ربط التليفون','phone',u.id,'s')}</div></div>`).join('')}</div>`}
@@ -592,7 +592,7 @@ const A={
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='hodoor-'+k+'-'+today().slice(0,7)+'.csv';a.click()},
  attend(){if(!canAtt(teamK))return;const mem=kids(teamK);if(!mem.length){alert('أضف أفرادًا للفريق أولًا');return}
   $('#modal').innerHTML=`<div class="md"><div><h3>تسجيل حضور ${tName(teamK)}</h3><form data-f="attend"><label>تاريخ الاجتماع</label><input type="date" name="d" required value="${today()}">
-  <label>الحاضرون</label>${mem.map(u=>`<label class="chk"><input type="checkbox" name="p" value="${esc(u.id)}" checked> ${esc(u.name)}</label>`).join('')}
+  <label>الحاضرون</label>${mem.map(u=>`<label class="chk"><input type="checkbox" name="p" value="${esc(u.id)}"> ${esc(u.name)}</label>`).join('')}
   <div class="row" style="margin-top:14px"><button class="btn">حفظ</button><button type="button" class="btn s" data-a="close">إلغاء</button></div></form></div></div>`}
 };
 
@@ -736,6 +736,22 @@ Object.assign(A,{
  fuNo(id){const u=S.users.find(x=>x.id===id);if(!u)return;const r=X.fu.find(x=>x.member_id===id&&X.fw&&x.week===X.fw.week);
   form('سبب عدم الافتقاد: '+esc(u.name),[{k:'reason',l:'اكتب سبب عدم الافتقاد',t:'textarea',r:1}],{reason:r&&!r.visited?(r.reason||''):''},o=>{const t=(o.reason||'').trim();if(!t)return'اكتب سبب عدم الافتقاد';return rpcF('fz_followup_set',{p_member:id,p_visited:false,p_reason:t})})}
 });
+
+/* تنظيف الملفات اللي مالهاش صاحب في التخزين (للمدير فقط) */
+async function listAllFiles(b){const out=[],top=await db.storage.from(b).list('',{limit:1000});if(top.error)throw top.error;
+ for(const f of top.data||[]){if(f.id)out.push(f);else{const sub=await db.storage.from(b).list(f.name,{limit:1000});if(sub.error)throw sub.error;for(const x of sub.data||[])if(x.id)out.push({...x,name:f.name+'/'+x.name})}}return out}
+async function gcFiles(manual){if(!me||!me.owner||(typeof offline!=='undefined'&&offline))return;
+ try{const refs=await db.rpc('fz_storage_refs');if(refs.error)throw refs.error;
+  const used={media:new Set(),library:new Set()};(refs.data||[]).forEach(r=>used[r.bucket]&&used[r.bucket].add(r.path));
+  const limit=Date.now()-(manual?24:48)*3600e3,junk=[];
+  for(const b of['media','library'])for(const f of await listAllFiles(b))if(!used[b].has(f.name)&&new Date(f.created_at||0).getTime()<limit)junk.push({b,name:f.name,size:(f.metadata&&f.metadata.size)||0});
+  if(manual){if(!junk.length){alert('مفيش ملفات زيادة، التخزين نظيف ✓');return}
+   const mb=(junk.reduce((a,j)=>a+j.size,0)/1048576).toFixed(1);if(!confirm('فيه '+junk.length+' ملف ('+mb+' ميجا) مش مستخدمين في أي حاجة. تمسحهم نهائيًا؟'))return}
+  for(const b of['media','library']){const nm=junk.filter(j=>j.b===b).map(j=>j.name);for(let i=0;i<nm.length;i+=100){const r=await db.storage.from(b).remove(nm.slice(i,i+100));if(r.error)throw r.error}}
+  if(manual)alert('اتمسح '+junk.length+' ملف ✓')}
+ catch(e){if(manual)alert('تعذّر التنظيف: '+(e.message||e))}}
+setInterval(()=>{try{if(me&&me.owner&&!document.hidden&&Date.now()-(+localStorage.getItem('fanar_gc')||0)>43200000){localStorage.setItem('fanar_gc',Date.now());gcFiles(false)}}catch(_){}},120000);
+Object.assign(A,{gcFiles(){gcFiles(true)}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
  if(a==='del'){const col=b.dataset.j,id=b.dataset.i;if(!can(col,id))return;ask('هل أنت متأكد من الحذف؟',()=>{S[col]=S[col].filter(x=>x.id!==id);S.images=S.images.filter(x=>x.id!==id);if(col==='users'){S.users=S.users.filter(x=>x.linked!==id);S.meetings.forEach(m=>m.present=m.present.filter(p=>p!==id))}});return}
  A[a]&&A[a](b.dataset.i,b.dataset.j,b)});
