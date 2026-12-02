@@ -592,7 +592,7 @@ const A={
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='hodoor-'+k+'-'+today().slice(0,7)+'.csv';a.click()},
  attend(){if(!canAtt(teamK))return;const mem=kids(teamK);if(!mem.length){alert('أضف أفرادًا للفريق أولًا');return}
   $('#modal').innerHTML=`<div class="md"><div><h3>تسجيل حضور ${tName(teamK)}</h3><form data-f="attend"><label>تاريخ الاجتماع</label><input type="date" name="d" required value="${today()}">
-  <label>الحاضرون</label>${mem.map(u=>`<label class="chk"><input type="checkbox" name="p" value="${esc(u.id)}"> ${esc(u.name)}</label>`).join('')}
+  <label>الحاضرون</label>${mem.map(u=>`<label class="chk"><input type="checkbox" name="p" value="${esc(u.id)}" checked> ${esc(u.name)}</label>`).join('')}
   <div class="row" style="margin-top:14px"><button class="btn">حفظ</button><button type="button" class="btn s" data-a="close">إلغاء</button></div></form></div></div>`}
 };
 
@@ -601,7 +601,7 @@ Object.assign(A,{
  backTeam(k){view='teams';teamK=k;memberK=null;tab='members';render();scrollTo(0,0)},
  attend(id){if(!canAtt(teamK))return;const mem=kids(teamK);if(!mem.length){alert('أضف أفرادًا للفريق أولًا');return}const m=id?S.meetings.find(x=>x.id===id):null;
   $('#modal').innerHTML=`<div class="md"><div><h3>${m?'تعديل':'تسجيل'} حضور ${esc(tName(teamK))}</h3><form data-f="attend"><input type="hidden" name="mid" value="${m?m.id:''}"><label>تاريخ الاجتماع</label><input type="date" name="d" required value="${m?m.date:today()}">
-  <label>تسجيل سريع بالرقم التعريفي أو QR</label><div class="row" style="margin:0"><input id="scanId" dir="ltr" placeholder="GT0001" style="flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();document.querySelector('[data-a=scanAdd]').click()}"><button type="button" class="btn s" data-a="scanAdd">تسجيل</button><button type="button" class="btn s" data-a="scanCam">📷 مسح</button></div><div id="scanMsg" class="mut"></div><video id="scanVid" playsinline muted style="display:none;width:100%;border-radius:12px;margin:6px 0"></video><label>الحاضرون (غير المحدد = غائب)</label>${mem.map(u=>`<label class="chk"><input type="checkbox" name="p" value="${esc(u.id)}" ${!m||m.present.includes(u.id)?'checked':''}> ${esc(u.name)}</label>`).join('')}
+  <label>تسجيل سريع بالرقم التعريفي أو QR</label><div class="row" style="margin:0"><input id="scanId" dir="ltr" placeholder="GT0001" style="flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();document.querySelector('[data-a=scanAdd]').click()}"><button type="button" class="btn s" data-a="scanAdd">تسجيل</button><button type="button" class="btn s" data-a="scanCam">📷 مسح</button></div><div id="scanMsg" class="mut"></div><video id="scanVid" playsinline muted style="display:none;width:100%;border-radius:12px;margin:6px 0"></video><label>الحاضرون (غير المحدد = غائب)</label>${mem.map(u=>`<label class="chk"><input type="checkbox" name="p" value="${esc(u.id)}" ${m&&m.present.includes(u.id)?'checked':''}> ${esc(u.name)}</label>`).join('')}
   <div class="row" style="margin-top:14px"><button class="btn">حفظ</button><button type="button" class="btn s" data-a="close">إلغاء</button></div></form></div></div>`},
  /* طلائع */
  sqForm(id){const s=X.sq.find(x=>x.id===id);if(!canTeam(s?s.team:teamK))return;const tk=s?s.team:teamK;
