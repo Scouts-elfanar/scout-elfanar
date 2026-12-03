@@ -378,7 +378,7 @@ function charts(){if(!isK())return'';
  const pend=X.done.filter(d=>d.status==='pending').length,appr=X.done.filter(d=>d.status==='approved').length;
  return`<div class="card"><h3>${ic('chart')} إحصائيات ${OG()?'المجموعة':'فريقك'}</h3><div class="mut">نسبة الحضور</div>${bars(attRows,100,'%')}<div class="mut" style="margin-top:12px">عدد الأفراد</div>${bars(memRows,Math.max(1,...memRows.map(r=>r.v)))}${top.length?`<div class="mut" style="margin-top:12px">أعلى النقاط</div>${bars(top,top[0].v)}`:''}<div class="row" style="margin-top:12px"><span class="chip g">تحديات معتمدة: ${appr}</span><span class="chip">بانتظار الاعتماد: ${pend}</span></div></div>`}
 
-function after(){if(view==='lib'){fillLib();const q=$('#libq');if(q)q.oninput=()=>{libQ=q.value;$('#libgrid').innerHTML=libGrid();fillLib()}}}
+function after(){pushCheck();if(view==='lib'){fillLib();const q=$('#libq');if(q)q.oninput=()=>{libQ=q.value;$('#libgrid').innerHTML=libGrid();fillLib()}}}
 async function fillLib(){const els=[...document.querySelectorAll('[data-sp],[data-sp-href]')];if(!els.length)return;
  const key=e=>e.dataset.sp||e.dataset.spHref,need=[...new Set(els.map(key))].filter(p=>!SU[p]||SU[p].t<Date.now());
  if(need.length){const r=await db.storage.from('library').createSignedUrls(need,3600);(r.data||[]).forEach(x=>{if(x.signedUrl)SU[x.path]={u:x.signedUrl,t:Date.now()+3000000}})}
@@ -464,7 +464,7 @@ function memberV(){
 /* ---------- حسابي ---------- */
 function profile(){
  const m=isM(),ids=mids(),bs=ids.flatMap(bOf),pts=X.pts.filter(p=>ids.includes(p.member_id)).slice().reverse(),att=X.att.filter(r=>ids.includes(r.member_id)).sort((a,b)=>String(b.meeting_date).localeCompare(String(a.meeting_date))),sq=ids.map(sqOf).find(Boolean),ev=(()=>{const e=X.pts.filter(p=>ids.includes(p.member_id)&&p.kind==='eval');return e.length?e.reduce((a,p)=>a+p.rating,0)/e.length:null})();
- return`${H('user','حسابي الشخصي')}<div class="card"><div class="row" style="gap:14px;margin:0">${avatar(me,'l')}<div class="grow"><h3>${esc(me.name)}</h3><div class="mut">الرقم التعريفي: <b dir="ltr">${esc(gid(me.id))}</b> ${B('myQr','رمز QR','','','s')}${B('pushOn','تفعيل الإشعارات','mega','','s')}</div><div class="mut">${rolesTxt(me)}${sq?' · طليعة '+esc(sq.name):''}</div>${scarfChip(me)}
+ return`${H('user','حسابي الشخصي')}<div class="card"><div class="row" style="gap:14px;margin:0">${avatar(me,'l')}<div class="grow"><h3>${esc(me.name)}</h3><div class="mut">الرقم التعريفي: <b dir="ltr">${esc(gid(me.id))}</b> ${B('myQr','رمز QR','','','s')}${PUSH_ON?'':B('pushOn','تفعيل الإشعارات','mega','','s')}</div><div class="mut">${rolesTxt(me)}${sq?' · طليعة '+esc(sq.name):''}</div>${scarfChip(me)}
  ${bs.length?bs.map(b=>`<span class="chip">${esc(b.badge)} · ${fmt(b.awarded_on)}</span>`).join(''):'<div class="mut">لا توجد شارات بعد</div>'}</div></div></div>
  ${m?`<div class="stats f4"><div class="stat"><b>${ids.reduce((a,i)=>a+ptsOf(i),0)}</b>النقاط</div><div class="stat"><b>${pct(attIds(ids))}</b>الحضور</div><div class="stat"><b>${ev==null?'—':ev.toFixed(1)}</b>التقييم</div><div class="stat"><b>${X.done.filter(d=>ids.includes(d.member_id)&&d.status==='approved').length}</b>تحديات</div></div>`:''}
  <div class="card"><div class="mut">اللقب</div><div>${esc(me.nick)||'—'}</div><div class="mut">رقم الهاتف</div><div><bdi>${esc(me.phone)||'—'}</bdi></div><div class="mut">العنوان</div><div>${esc(me.address)||'—'}</div><div class="mut">تاريخ الميلاد</div><div>${me.birth?fmt(me.birth):'—'}</div><div class="mut">المرحلة الدراسية</div><div>${esc(me.grade)||'—'}</div><div class="mut">العمر</div><div>${esc(me.age)||'—'}</div><div class="mut">جهة الطوارئ</div><div>${esc(me.ename)||'—'} <bdi>${esc(me.ephone)}</bdi></div><div class="mut">ملاحظات صحية</div><div>${esc(me.health)||'—'}</div>
@@ -739,14 +739,22 @@ Object.assign(A,{
 const VAPID_PUBLIC='BPiMASq-jar5qtyPCq-ZKhh4rmHTqVfDxdhxB0TrjRtO140PqiQWVOFItSUEHbDy1BBPxeWqcy9z-fqVCjsBGKw';
 const b64u=s=>{const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
 const swReady=()=>Promise.race([navigator.serviceWorker.ready,new Promise((_,no)=>setTimeout(no,3000))]);
-async function pushRemoveMe(){try{const s=await(await swReady()).pushManager.getSubscription();if(s)await db.rpc('push_remove',{p_endpoint:s.endpoint})}catch(_){}}
+var PUSH_ON=false,PUSH_SYNCED=null,PUSH_BUSY=false;
+async function pushCheck(){if(PUSH_BUSY||!me)return;
+ if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)||Notification.permission!=='granted'){if(PUSH_ON){PUSH_ON=false;if(view==='profile')render()}return}
+ PUSH_BUSY=true;
+ try{const sub=await(await swReady()).pushManager.getSubscription();let on=!!sub;
+  if(sub&&PUSH_SYNCED!==me.id){const j=sub.toJSON(),r=await db.rpc('push_save',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});if(r.error)on=false;else PUSH_SYNCED=me.id}
+  if(on!==PUSH_ON){PUSH_ON=on;if(view==='profile')render()}}
+ catch(_){}finally{PUSH_BUSY=false}}
+async function pushRemoveMe(){PUSH_SYNCED=null;try{const s=await(await swReady()).pushManager.getSubscription();if(s)await db.rpc('push_remove',{p_endpoint:s.endpoint})}catch(_){}}
 Object.assign(A,{async pushOn(){
  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){alert('الإشعارات مش متاحة هنا. على آيفون: افتح الموقع من Safari، دوس زرار المشاركة، واختار «إضافة إلى الشاشة الرئيسية»، وبعدين افتح التطبيق من الأيقونة وجرّب تاني.');return}
  try{const perm=await Notification.requestPermission();if(perm!=='granted'){alert('لازم تسمح بالإشعارات من إعدادات المتصفح.');return}
   const reg=await swReady();let sub=await reg.pushManager.getSubscription();
   if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUBLIC)});
   const j=sub.toJSON(),r=await db.rpc('push_save',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});
-  alert(r.error?'تعذّر التفعيل: '+r.error.message:'تم تفعيل الإشعارات على التليفون ده.')}
+  if(r.error)alert('تعذّر التفعيل: '+r.error.message);else{PUSH_ON=true;PUSH_SYNCED=me.id;alert('تم تفعيل الإشعارات على التليفون ده.');render()}}
  catch(e){alert('تعذّر التفعيل: '+(e.message||e))}}});
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='modeSel'){MODE=e.target.value;try{localStorage.setItem('fanar_mode_'+me.id,MODE)}catch(_){}view='home';teamK=null;memberK=null;render()}});
 Object.assign(A,{
@@ -792,7 +800,7 @@ addEventListener('appinstalled',()=>{dp=null;set(0)});
 document.addEventListener('click',async e=>{if(!e.target.closest('#inst'))return;
 if(dp){dp.prompt();try{await dp.userChoice}catch(_){}dp=null;set(0)}else if(ios)alert('لتثبيت التطبيق على الأيفون: اضغط زر المشاركة (⬆) في Safari ثم «إضافة إلى الشاشة الرئيسية».');else alert('افتح قائمة المتصفح واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».')});
 })();
-if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=21').catch(()=>{}));
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=22').catch(()=>{}));
 </script>
 <script>document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&(e.code==='KeyU'||String(e.key).toLowerCase()==='u'))e.preventDefault()},true);</script>
 </body>
