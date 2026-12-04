@@ -121,7 +121,7 @@ const COLS=['users','news','lessons','meetings','trips','payments','signups','su
 const mail=id=>id+'@elfanar.app';const gid=id=>String(id||'').toUpperCase();let MODE='',MODEU=null;
 const norm=s=>String(s).trim().toLowerCase();
 const okId=s=>/^[a-z0-9]{2,30}$/.test(s);
-let offline=false,db=null,S=JSON.parse(JSON.stringify(EMPTY)),snap={},LOGS=[],firstRun=false,me=null,view='home',teamK=null,tab='lessons';
+let offline=false,db=null,S=JSON.parse(JSON.stringify(EMPTY)),snap={},LOGS=[],firstRun=false,me=null,view='home',teamK=null,tab='lessons',msub='leaders';
 const PF=['phone','address','age','ename','ephone','health','birth','grade'];
 const pubU=u=>{const o={...u};PF.forEach(f=>delete o[f]);delete o.note;return o};
 const snapshot=()=>{const m={};COLS.forEach(c=>S[c].forEach(x=>m[c+'|'+x.id]=JSON.stringify(c==='users'?pubU(x):x)));
@@ -199,11 +199,14 @@ const canTeam=k=>isK()&&(OG()||!!staffRec(k));
 const canAdd=k=>isO()||(isK()&&(!!me.gl||!!staffRec(k)));
 const canAtt=k=>canTeam(k);
 /* المدير: الكل. قائد الفريق: كل مخدومي وخدام فريقه. الخادم: المخدومين المسندين له فقط */
-const canEditU=u=>isK()&&u.id!==me.id&&u.linked!==me.id&&!u.owner&&(!!me.owner||(!!me.gl&&!u.gl)||(leaderIn(u.team)&&(u.role==='member'||u.role==='khadem'))||(!!staffRec(u.team)&&u.role==='member'&&u.khadem===me.id));
+/* تعديل بيانات الأعضاء: المدير وقائد المجموعة وقائد الفريق فقط. الخادم عرض فقط */
+const canEditU=u=>isK()&&u.id!==me.id&&u.linked!==me.id&&!u.owner&&(!!me.owner||(!!me.gl&&!u.gl)||(leaderIn(u.team)&&(u.role==='member'||u.role==='khadem')));
+/* نطاق متابعة الخادم لمخدوميه (عرض ومتابعة وإنجازات) من غير تعديل بياناتهم الشخصية */
+const canMngU=u=>canEditU(u)||(isK()&&u.id!==me.id&&u.linked!==me.id&&!u.owner&&!!staffRec(u.team)&&u.role==='member'&&u.khadem===me.id);
 const isO=()=>!!me&&!!me.owner;const OG=()=>!!me&&(!!me.owner||!!me.gl);
 const myAud=()=>TEAMS.filter(t=>staffRec(t.k)).map(t=>[t.k,t.n]);
 const defT=()=>(TEAMS.find(t=>staffRec(t.k))||{k:me.team}).k;
-const canSeeU=u=>!!me&&(me.id===u.id||u.linked===me.id||canEditU(u));
+const canSeeU=u=>!!me&&(me.id===u.id||u.linked===me.id||canMngU(u));
 const rl=u=>u.owner?'مدير':u.gl?'قائد المجموعة':u.role==='leader'?'قائد فريق':u.role==='khadem'?'خادم':'مخدوم';
 const roleAt=r=>r.owner?'مدير':r.gl?'قائد المجموعة':rl(r)+' في '+esc(tName(r.team));
 const personOf=u=>u&&u.linked?(S.users.find(x=>x.id===u.linked)||u):u;
@@ -260,7 +263,7 @@ function home(){
  const news=[...S.news].sort((a,b)=>b.date.localeCompare(a.date));
  return`<section class="hero"><small>الوعد الكشفي</small><p>${OATH}</p></section>
   ${bdayBox()}
- ${isM()?`<div class="stats" style="grid-template-columns:1fr"><div class="stat"><b>${S.trips.filter(t=>t.date>=today()).length}</b>رحلة قادمة</div></div>`:`<div class="stats"><div class="stat"><b>${cntSum('members')}</b>مخدوم</div><div class="stat"><b>${cntSum('leaders')}</b>خادم</div><div class="stat"><b>${S.trips.filter(t=>t.date>=today()).length}</b>رحلة قادمة</div></div>`}
+ ${isM()?`<div class="stats" style="grid-template-columns:1fr"><div class="stat"><b>${TR().filter(t=>t.date>=today()).length}</b>رحلة قادمة</div></div>`:`<div class="stats"><div class="stat"><b>${cntSum('members')}</b>مخدوم</div><div class="stat"><b>${cntSum('leaders')}</b>خادم</div><div class="stat"><b>${TR().filter(t=>t.date>=today()).length}</b>رحلة قادمة</div></div>`}
  ${dash()}${H('mega','الأخبار والإعلانات',OG()?B('newsForm','إضافة خبر','plus'):'')}
  ${news.length?news.map(n=>`<div class="card"><h3>${esc(n.title)}</h3><div class="mut">${fmt(n.date)}</div>${pic(n.id)}<p style="white-space:pre-wrap">${esc(n.text)}</p>${ED('newsForm','news',n.id,OG())}</div>`).join(''):empty('mega','لا توجد أخبار حاليًا'+(OG()?'. اضغط «إضافة خبر» لنشر أول إعلان.':''))}`}
 
@@ -274,16 +277,20 @@ function tripX(t){
 function sug(){const L=(isK()?S.suggestions:S.suggestions.filter(x=>x.user===me.id)).slice().reverse();
  return H('mega','الاقتراحات والملاحظات',B('sugForm','أرسل اقتراحًا','plus'))+(L.length?L.map(x=>`<div class="card"><div class="mut">${isK()?esc((S.users.find(u=>u.id===x.user)||{name:'—'}).name)+' · ':''}${fmt(x.date)}</div>${pic(x.id)}<p style="white-space:pre-wrap">${esc(x.text)}</p>${isK()?`<div class="row"><button class="btn sm d" data-a="del" data-j="suggestions" data-i="${x.id}">${ic('trash')}حذف</button></div>`:''}</div>`).join(''):empty('mega','لا توجد اقتراحات بعد'))}
 const pi=(v,i,l)=>`<div class="pi">${ic(i)}<div class="grow"><small class="mut">${l}</small><b><bdi>${esc(v)||'لم يُضف بعد'}</bdi></b></div>${v?`<button class="btn s sm" data-a="copy" data-i="${esc(v)}">نسخ</button>`:''}</div>`;
-const payCard=()=>`<div class="card">${H('wallet','طريقة الدفع',me.owner?B('payInfo','تعديل','edit','','s'):'')}${pi(S.settings.phone,'phone','رقم الهاتف')}${pi(S.settings.insta,'wallet','حساب إنستاباي')}<p class="mut">حوّل قيمة الرحلة على أي من الرقمين ثم اضغط «رفع إيصال» في قسم إيصالات الدفع وأرفق صورة الإيصال.</p></div>`;
+/* طرق الدفع خاصة بكل رحلة، والإعلان يظهر للفرق المستهدفة فقط */
+const mineT=()=>me?[...new Set([me,...alts()].map(r=>r.team))]:[];
+const visT=t=>OG()||!Array.isArray(t.teams)||!t.teams.length||t.teams.some(k=>mineT().includes(k));
+const TR=()=>S.trips.filter(visT);
+const payBox=t=>{const ps=(t.pays||[]).filter(x=>x&&(x.l||x.d));return ps.length?`<div class="card" style="margin:10px 0 0">${H('wallet','طرق الدفع لهذه الرحلة')}${ps.map(x=>pi(x.d,'wallet',esc(x.l||'طريقة دفع'))).join('')}<p class="mut">ادفع بإحدى الطرق دي ثم اضغط «رفع إيصال» وأرفق صورة الإيصال.</p></div>`:''};
 
 function trips(){
- const all=[...S.trips].sort((a,b)=>a.date.localeCompare(b.date));
- const card=t=>`<div class="card"><div class="row sp"><h3>${esc(t.name)} <span class="chip">${esc(t.kind||'رحلة')}</span></h3>${t.price?`<span class="chip g">${esc(t.price)} جنيه</span>`:''}</div><div class="mut meta"><span>${ic('cal')}${fmt(t.date)}</span><span>${ic('pin')}${esc(t.place)}</span></div>${pic(t.id)}<p>${esc(t.desc)}</p>${tripX(t)}${ED('tripForm','trips',t.id,OG())}</div>`;
+ const all=[...TR()].sort((a,b)=>a.date.localeCompare(b.date));
+ const card=t=>`<div class="card"><div class="row sp"><h3>${esc(t.name)} <span class="chip">${esc(t.kind||'رحلة')}</span></h3>${t.price?`<span class="chip g">${esc(t.price)} جنيه</span>`:''}</div><div class="mut meta"><span>${ic('cal')}${fmt(t.date)}</span><span>${ic('pin')}${esc(t.place)}</span>${OG()?`<span class="chip">${(t.teams&&t.teams.length)?'يظهر لـ: '+t.teams.map(k=>esc(tName(k)||k)).join('، '):'يظهر للجميع'}</span>`:''}</div>${pic(t.id)}<p>${esc(t.desc)}</p>${tripX(t)}${payBox(t)}${ED('tripForm','trips',t.id,OG())}</div>`;
  const up=all.filter(t=>t.date>=today()),past=all.filter(t=>t.date<today()).reverse();
  const L=(isK()?S.payments:S.payments.filter(p=>p.user===me.id)).slice().reverse();
  const rec=L.length?`<div class="card">${L.map(p=>{const u=S.users.find(x=>x.id===p.user)||{name:'—'},t=S.trips.find(x=>x.id===p.trip)||{name:'رحلة محذوفة'};
   return`<div class="mem"><img class="th" src="${esc(p.img)}" data-a="img" data-i="${p.id}" alt="إيصال"><div class="grow"><h3>${esc(p.payer||u.name)}</h3>${isK()&&p.payer&&p.payer!==u.name?`<div class="mut">حساب: ${esc(u.name)}</div>`:''}<div class="mut">${esc(t.name)} · ${fmt(p.date)}</div><span class="chip ${p.ok?'g':''}">${p.ok?'تم التأكيد':'قيد المراجعة'}</span></div>${isK()?`<div class="row">${p.ok?'':B('ok','تأكيد','check',p.id)}${me.owner?`<button class="btn sm d" data-a="del" data-j="payments" data-i="${p.id}">${ic('trash')}</button>`:''}</div>`:''}</div>`}).join('')}</div>`:empty('wallet','لا توجد إيصالات دفع بعد');
- return H('tent','الرحلات والأنشطة',OG()?B('tripForm','إضافة رحلة أو نشاط','plus'):'')+payCard()+
+ return H('tent','الرحلات والأنشطة',OG()?B('tripForm','إضافة رحلة أو نشاط','plus'):'')+
   `<h3 style="margin:14px 0 8px">القادمة</h3>${up.length?up.map(card).join(''):empty('tent','لا توجد رحلات قادمة')}
   ${H('wallet',isK()?'إيصالات الدفع المرفوعة':'إيصالاتي',B('payNew','رفع إيصال','up'))}${rec}`}
 
@@ -307,14 +314,19 @@ function langBox(){const b=(c,t)=>`<button class="btn sm" data-a="setLang" data-
 function render(){applyLang();document.body.dataset.v=view;const p={home,teams,trips,profile,sug,log:logv,member:memberV,honor:honorV,lib:libV,chal:chalV,admin:adminV};$('#app').innerHTML=me?shell(p[view]()):authHTML();document.body.classList.remove('m');if(me)after()}
 
 /* ---------- نماذج ---------- */
+const payRow=p=>`<div class="row" style="margin:6px 0"><input data-pl placeholder="الطريقة (مثال: فودافون كاش)" value="${esc((p&&p.l)||'')}" style="flex:1"><input data-pd placeholder="التفاصيل (الرقم أو اسم القائد)" value="${esc((p&&p.d)||'')}" style="flex:1"><button type="button" class="btn sm d" data-px>×</button></div>`;
 function form(title,fields,vals,onSave,pre=''){
  const f=fields.map(x=>{const v=vals[x.k]==null?'':vals[x.k],r=x.r?'required':'';let i;
-  if(x.t==='textarea')i=`<textarea name="${x.k}" rows="4" ${r}>${esc(v)}</textarea>`;
+  if(x.t==='teams'){const sel=Array.isArray(vals[x.k])?vals[x.k]:[];i=`<div class="tgrp" data-g="${x.k}">${TEAMS.map(t=>`<label class="chk"><input type="checkbox" value="${t.k}" ${sel.includes(t.k)?'checked':''}> ${esc(t.n)}</label>`).join('')}</div><input type="hidden" name="${x.k}" value="${esc(sel.join(','))}">`}
+  else if(x.t==='pays'){const ps=Array.isArray(vals[x.k])?vals[x.k]:[];i=`<div class="pgrp" data-g="${x.k}">${ps.map(payRow).join('')}</div><button type="button" class="btn s sm" data-pa="${x.k}">+ إضافة طريقة دفع</button><input type="hidden" name="${x.k}" value="${esc(JSON.stringify(ps))}">`}
+  else if(x.t==='textarea')i=`<textarea name="${x.k}" rows="4" ${r}>${esc(v)}</textarea>`;
   else if(x.t==='select')i=`<select name="${x.k}">${x.o.map(o=>`<option value="${o[0]}" ${o[0]===v?'selected':''}>${o[1]}</option>`).join('')}</select>`;
   else if(x.t==='file')i=`<input type="file" name="${x.k}" accept="${x.acc||'image/*'}" ${r}>`;
   else i=`<input name="${x.k}" type="${x.t||'text'}" value="${esc(v)}" ${r}>`;
   return`<label>${x.l}</label>${i}`}).join('');
  $('#modal').innerHTML=`<div class="md"><div><h3>${title}</h3>${pre}<form>${f}<div class="row" style="margin-top:14px"><button class="btn">حفظ</button><button type="button" class="btn s" data-a="close">إلغاء</button></div></form></div></div>`;
+ $('#modal').querySelectorAll('.tgrp').forEach(g=>{const h=g.parentElement.querySelector('input[type=hidden][name="'+g.dataset.g+'"]');g.onchange=()=>{h.value=[...g.querySelectorAll('input:checked')].map(c=>c.value).join(',')}});
+ $('#modal').querySelectorAll('.pgrp').forEach(g=>{const h=g.parentElement.querySelector('input[type=hidden][name="'+g.dataset.g+'"]'),sy=()=>{h.value=JSON.stringify([...g.querySelectorAll('.row')].map(r=>({l:r.querySelector('[data-pl]').value.trim(),d:r.querySelector('[data-pd]').value.trim()})).filter(x=>x.l||x.d))};g.oninput=sy;g.onclick=e=>{const d=e.target.closest('[data-px]');if(d){d.closest('.row').remove();sy()}};const ad=g.parentElement.querySelector('[data-pa="'+g.dataset.g+'"]');if(ad)ad.onclick=()=>{g.insertAdjacentHTML('beforeend',payRow({}));g.lastElementChild.querySelector('input').focus()}});
  {const hs=$('#modal select[name=has_scarf]'),sc=$('#modal [name=scarf_count]');
   if(hs&&sc){const lb=sc.previousElementSibling,tg=()=>{const on=hs.value==='yes';sc.style.display=on?'':'none';if(lb)lb.style.display=on?'':'none';sc.required=on;sc.min=1;sc.max=999};hs.onchange=tg;tg()}}
  $('#modal form').onsubmit=async e=>{e.preventDefault();const o={};
@@ -360,12 +372,17 @@ const evOf=id=>{const e=X.pts.filter(p=>p.member_id===id&&p.kind==='eval');retur
 const attOf=id=>{const a=X.att.filter(r=>r.member_id===id);return a.length?Math.round(a.filter(r=>r.present).length/a.length*100):null};
 const bOf=id=>X.mb.filter(b=>b.member_id===id).sort((a,b)=>String(a.awarded_on).localeCompare(String(b.awarded_on)));
 const sqOf=id=>{const m=X.sm.find(x=>x.member_id===id);return m?X.sq.find(s=>s.id===m.squad_id):null};
-const staffOf=u=>canEditU(u);
+const staffOf=u=>canMngU(u);
 const curCh=()=>X.chs.filter(chVis).filter(c=>c.starts<=today()&&c.ends>=today()).sort((a,b)=>b.starts.localeCompare(a.starts));
 const myDone=(id,mid)=>X.done.find(d=>d.challenge_id===id&&d.member_id===(mid||me.id));
 const chVis=c=>!!me&&(OG()||(!!c.team&&inTeam(c.team)));
 const canCh=c=>isK()&&(c.team?(OG()||!!staffRec(c.team)):OG());
 const pct=v=>v==null?'—':v+'%';
+/* المخدوم ما بيشوفش نسبة حضوره: بيشوف بس هل اتسجّل حضوره يوم الجمعة */
+const friOn=()=>new Date().getDay()===5;
+const friOk=ids=>{const t=today(),r=X.att.find(a=>ids.includes(a.member_id)&&String(a.meeting_date).slice(0,10)===t);return !!(r&&r.present)};
+const friChip=ids=>friOk(ids)?'<span class="chip g">✓ تم تسجيل حضورك اليوم</span>':'<span class="chip">لم يُسجَّل حضورك بعد</span>';
+const friCell=ids=>friOn()?`<div class="stat"><b>${friOk(ids)?'✓':'—'}</b>${friOk(ids)?'حضورك اليوم':'لم يُسجَّل بعد'}</div>`:'';
 const stars=n=>'★'.repeat(n)+'☆'.repeat(5-n);
 const KT={bonus:'بونص',deduct:'خصم',eval:'تقييم',challenge:'تحدي'};
 
@@ -387,12 +404,12 @@ async function fillLib(){const els=[...document.querySelectorAll('[data-sp],[dat
 
 /* ---------- المنزل: الداشبورد ---------- */
 function dash(){
- const nx=S.trips.filter(t=>t.date>=today()).sort((a,b)=>a.date.localeCompare(b.date))[0];
+ const nx=TR().filter(t=>t.date>=today()).sort((a,b)=>a.date.localeCompare(b.date))[0];
  const lm=isK()?[...S.meetings].filter(m=>canTeam(m.team)).sort((a,b)=>b.date.localeCompare(a.date))[0]:null;
  const ml=isM()?X.att.filter(r=>mids().includes(r.member_id)).sort((a,b)=>String(b.meeting_date).localeCompare(String(a.meeting_date)))[0]:null;
  const ab=lm?kids(lm.team).filter(u=>!lm.present.includes(u.id)).map(u=>esc(u.name)).join('، '):'';
  const ch=curCh()[0];
- const mine=isM()?`<div class="stats"><div class="stat"><b>${mids().reduce((a,i)=>a+ptsOf(i),0)}</b>نقطة</div><div class="stat"><b>${pct(attIds(mids()))}</b>حضور</div><div class="stat"><b>${mids().reduce((a,i)=>a+bOf(i).length,0)}</b>شارة</div></div>`:'';
+ const mine=isM()?`<div class="stats"><div class="stat"><b>${mids().reduce((a,i)=>a+ptsOf(i),0)}</b>نقطة</div>${friCell(mids())}<div class="stat"><b>${mids().reduce((a,i)=>a+bOf(i).length,0)}</b>شارة</div></div>`:'';
  return mine+`<div class="card"><h3>${ic('tent')} أقرب نشاط</h3>`+(nx?`<div class="mut meta"><span>${ic('cal')}${fmt(nx.date)}</span><span>${ic('pin')}${esc(nx.place)}</span></div><p><b>${esc(nx.name)}</b>${nx.meet?'<br>التجمع: '+esc(nx.meet):''}</p><div class="row">${B('go','التفاصيل والاشتراك','','trips','s')}</div>`:'<div class="mut">لا توجد أنشطة قادمة</div>')+`</div>`
  +`<div class="card"><h3>${ic('check')} آخر اجتماع</h3>`+(lm?`<div class="mut">${tName(lm.team)} · ${fmt(lm.date)}</div><p>حضر ${lm.present.length} من ${kids(lm.team).length}</p>${ab?`<div class="mut">الغياب: ${ab}</div>`:''}`:ml?`<div class="mut">${fmt(ml.meeting_date)}</div><p>${ml.present?'حضرت ✓':'غبت'}</p>`:'<div class="mut">لا توجد اجتماعات مسجّلة</div>')+`</div>`
  +(ch?`<div class="card"><h3>${ic('mountain')} تحدي الأسبوع: ${esc(ch.title)}</h3><p>${esc(ch.descr)}</p><div class="row"><span class="chip g">${ch.points} نقطة</span>${B('go','كل التحديات','','chal','s')}</div></div>`:'')
@@ -442,35 +459,35 @@ function team(){
  const ls=S.lessons.filter(l=>l.team===teamK),ms=S.meetings.filter(m=>m.team===teamK);
  const mrec=memRec(teamK),mine=mrec?pctOf(mrec):null,ct=canTeam(teamK),ca=canAdd(teamK);
  let stat;
- if(mrec)stat=mine===null?'<div class="mut">لا توجد اجتماعات مسجّلة بعد.</div>':`<div class="pct">${mine}%</div><div class="bar"><i style="width:${mine}%"></i></div>`;
+ if(mrec)stat=friChip([mrec.id]);
  else stat=`<div class="pct">${ms.length}</div>`;
  const link=l=>/^https?:\/\//i.test(l)?`<p><a href="${esc(l)}" target="_blank" rel="noopener">فتح رابط الشرح</a></p>`:'';
- let body;
+ let body;const sub=ct?(msub==='members'?'members':'leaders'):'all',list=sub==='leaders'?all.filter(isStaff):sub==='members'?all.filter(u=>!isStaff(u)):all,nL=all.filter(isStaff).length,nM=all.length-nL;
  if(tab==='lessons')body=(ct?`<div class="row" style="margin:0 0 10px">${B('lessonForm','إضافة درس مشروح','plus')}</div>`:'')+(ls.length?ls.map(l=>`<div class="card"><h3>${ic('book')} ${esc(l.title)}</h3>${pic(l.id)}<p style="white-space:pre-wrap">${esc(l.text)}</p>${link(l.link)}${ED('lessonForm','lessons',l.id,ct)}</div>`).join(''):empty('book','لا توجد دروس لهذا الفريق بعد'+(ct?'. أضف أول درس مشروح.':'')));
  else if(tab==='squads')body=squadsTab(ct);
  else if(tab==='attend'&&ct)body=attendTab();
  else if(tab==='followup'&&ct)body=fuTab();
- else body=(ca||ct?`<div class="row" style="margin:0 0 10px">${ca?B('memForm','إضافة عضو','plus'):''}${canAtt(teamK)?B('attend','تسجيل حضور','check','','s'):''}</div>`:'')+
-  (all.length?`<div class="card">${all.map(u=>{const p=u.role==='member'?pctOf(u):null;return`<div class="mem">${avatar(u)}<div class="grow"><h3><span class="lk" data-a="member" data-i="${u.id}">${esc(u.name)}</span> ${isStaff(u)?`<span class="chip g">${rl(u)}</span>`:''}</h3><div class="mut">${u.nick?'اللقب: '+esc(u.nick):'بدون لقب'}</div>${(u.linked||S.users.some(x=>x.linked===u.id))?`<div class="mut">${rolesTxt(personOf(u))}</div>`:''}${ct&&u.note?`<div class="mut">ملاحظة القائد: ${esc(u.note)}</div>`:''}${(u.badges||[]).map(b=>`<span class="chip">${esc(b)}</span>`).join('')}${scarfChip(u)}${ct&&p!==null?`<div class="mut">نسبة الحضور: ${p}%</div>`:''}</div><div class="row">${B('member','الملف','user',u.id,'s')}${canEditU(u)?B('memForm','تعديل','edit',u.id,'s'):''}${isK()&&canSeeU(u)?B('emg','المعلومات','phone',u.id,'s'):''}${canEditU(u)?B('noteForm','ملاحظات القائد','edit',u.id,'s'):''}${can('users',u.id)?`<button class="btn sm d" data-a="del" data-j="users" data-i="${u.id}">${ic('trash')}</button>`:''}</div></div>`}).join('')}</div>`:empty('users','لا يوجد أعضاء في هذا الفريق بعد'));
+ else body=(ct?`<div class="tabs"><button class="btn ${sub==='leaders'?'':'s'}" data-a="msub" data-i="leaders">القادة (${nL})</button><button class="btn ${sub==='members'?'':'s'}" data-a="msub" data-i="members">المخدومين (${nM})</button></div>`:'')+(ca||ct?`<div class="row" style="margin:0 0 10px">${ca?B('memForm','إضافة عضو','plus'):''}${canAtt(teamK)?B('attend','تسجيل حضور','check','','s'):''}</div>`:'')+
+  (list.length?`<div class="card">${list.map(u=>{const p=u.role==='member'?pctOf(u):null;return`<div class="mem">${avatar(u)}<div class="grow"><h3><span class="lk" data-a="member" data-i="${u.id}">${esc(u.name)}</span> ${isStaff(u)?`<span class="chip g">${rl(u)}</span>`:''}</h3><div class="mut">${u.nick?'اللقب: '+esc(u.nick):'بدون لقب'}</div>${(u.linked||S.users.some(x=>x.linked===u.id))?`<div class="mut">${rolesTxt(personOf(u))}</div>`:''}${ct&&u.note?`<div class="mut">ملاحظة القائد: ${esc(u.note)}</div>`:''}${(u.badges||[]).map(b=>`<span class="chip">${esc(b)}</span>`).join('')}${scarfChip(u)}${ct&&p!==null?`<div class="mut">نسبة الحضور: ${p}%</div>`:''}</div><div class="row">${B('member','الملف','user',u.id,'s')}${canEditU(u)?B('memForm','تعديل','edit',u.id,'s'):''}${isK()&&canSeeU(u)?B('emg','المعلومات','phone',u.id,'s'):''}${canEditU(u)?B('noteForm','ملاحظات القائد','edit',u.id,'s'):''}${can('users',u.id)?`<button class="btn sm d" data-a="del" data-j="users" data-i="${u.id}">${ic('trash')}</button>`:''}</div></div>`}).join('')}</div>`:empty('users',sub==='leaders'?'لا يوجد قادة أو خدام في هذا الفريق بعد':sub==='members'?'لا يوجد مخدومين في هذا الفريق بعد':'لا يوجد أعضاء في هذا الفريق بعد'));
  const tb=[['lessons','الدروس'],['members','الأعضاء'],['squads','الطلائع']];if(ct)tb.push(['attend','الحضور'],['followup','الافتقاد']);
  return`<div class="tw t-${teamK}"><div class="row" style="margin:0 0 6px">${B('go','الفرق','','teams','s')}${ct?B('report','تقرير الحضور الشهري','up',teamK,'s'):''}</div>${tlogo(teamK)}${H(t.i,esc(t.n))}
- <div class="card"><div class="mut">${mrec?'نسبة حضورك في هذا الفريق':'عدد الاجتماعات المسجّلة'}</div>${stat}</div>
+ ${mrec?(friOn()?`<div class="card"><div class="mut">حضور اليوم</div>${stat}</div>`:''):`<div class="card"><div class="mut">عدد الاجتماعات المسجّلة</div>${stat}</div>`}
  <div class="tabs">${tb.map(x=>`<button class="btn ${tab===x[0]?'':'s'}" data-a="tab" data-i="${x[0]}">${x[1]}</button>`).join('')}</div>${body}</div>`}
 
 /* ---------- ملف العضو ---------- */
 const ptRow=(p,st)=>`<div class="mem"><div class="grow"><b>${p.kind==='eval'?'تقييم: '+stars(p.rating):(p.points>0?'+':'')+p.points+' نقطة'}</b> <span class="chip">${KT[p.kind]}</span><div class="mut">${esc(p.reason)||'—'}</div><div class="mut">${esc(p.by_name||'')} · ${fmt(String(p.created_at).slice(0,10))}</div></div>${st&&p.kind!=='challenge'?`<div class="row">${B('ptEdit','تعديل','edit',p.id,'s')}<button class="btn sm d" data-a="ptDel" data-i="${p.id}">${ic('trash')}</button></div>`:''}</div>`;
 function memberV(){
  const u=S.users.find(x=>x.id===memberK);if(!u)return empty('user','العضو غير متاح');
- const st=staffOf(u),self=u.id===me.id,isM=u.role==='member',full=isM&&(st||self),sq=sqOf(u.id),bs=bOf(u.id);
+ const st=staffOf(u),self=u.id===me.id,isM=u.role==='member',full=isM&&(st||self),hideAtt=self&&!st,sq=sqOf(u.id),bs=bOf(u.id);
  const pts=X.pts.filter(p=>p.member_id===u.id).slice().reverse(),att=X.att.filter(r=>r.member_id===u.id).sort((a,b)=>String(b.meeting_date).localeCompare(String(a.meeting_date))),ap=attOf(u.id),ev=evOf(u.id);
  const dn=X.done.filter(d=>d.member_id===u.id&&d.status==='approved');
  let h=`<div class="row" style="margin:0 0 8px">${B('backTeam','رجوع','',u.team,'s')}</div><div class="card"><div class="row" style="gap:14px;margin:0">${avatar(u,'l')}<div class="grow"><h3>${esc(u.name)}</h3><div class="mut">${u.nick?'اللقب: '+esc(u.nick):'بدون لقب'}</div><div class="mut">${rolesTxt(personOf(u))}${sq?' · طليعة '+esc(sq.name):''}${u.role==='member'&&u.khadem&&S.users.some(x=>x.id===u.khadem)&&(st||self)?' · الخادم: '+esc(uName(u.khadem)):''}</div>${scarfChip(u)}</div></div>`
   +(st||OG()?`<div class="row">${canEditU(u)?B('memForm','تعديل البيانات','edit',u.id,'s'):''}${isK()&&canSeeU(u)?B('emg','المعلومات','phone',u.id,'s'):''}${me.owner?B('pwForm','كلمة المرور','key',u.id,'s'):''}</div>`:'')+`</div>`;
- if(full)h+=`<div class="stats f4"><div class="stat"><b>${ptsOf(u.id)}</b>النقاط</div><div class="stat"><b>${pct(ap)}</b>الحضور</div><div class="stat"><b>${ev==null?'—':ev.toFixed(1)}</b>التقييم</div><div class="stat"><b>${dn.length}</b>تحديات</div></div>`;
+ if(full)h+=`<div class="stats${hideAtt?'':' f4'}"><div class="stat"><b>${ptsOf(u.id)}</b>النقاط</div>${hideAtt?friCell([u.id]):`<div class="stat"><b>${pct(ap)}</b>الحضور</div>`}<div class="stat"><b>${ev==null?'—':ev.toFixed(1)}</b>التقييم</div><div class="stat"><b>${dn.length}</b>تحديات</div></div>`;
  h+=H('badge','الشارات',st&&isM?B('bdAward','منح شارة','plus',u.id):'')+`<div class="card">${bs.length?bs.map(b=>`<div class="mem"><div class="grow"><h3>${esc(b.badge)}</h3><div class="mut">حصل عليها: ${fmt(b.awarded_on)}</div></div>${st?`<div class="row"><button class="btn sm s" data-a="bdAward" data-i="${u.id}" data-j="${esc(b.badge)}">${ic('edit')}تعديل</button><button class="btn sm d" data-a="bdDel" data-i="${u.id}" data-j="${esc(b.badge)}">${ic('trash')}</button></div>`:''}</div>`).join(''):'<div class="mut">لا توجد شارات بعد</div>'}</div>`;
  if(full){
   h+=H('star','النقاط والتقييمات',st?`<span class="row"><button class="btn sm" data-a="ptAdd" data-i="${u.id}" data-j="bonus">${ic('plus')}بونص</button><button class="btn sm d" data-a="ptAdd" data-i="${u.id}" data-j="deduct">خصم</button><button class="btn sm s" data-a="ptAdd" data-i="${u.id}" data-j="eval">تقييم</button></span>`:'')+`<div class="card">${pts.length?pts.map(p=>ptRow(p,st)).join(''):'<div class="mut">لا توجد سجلات بعد</div>'}</div>`;
-  h+=H('check','سجل الحضور')+`<div class="card">${att.length?`<div class="pct">${pct(ap)}</div><div class="bar"><i style="width:${ap}%"></i></div>`+att.slice(0,20).map(r=>`<div class="mem"><div class="grow">${fmt(r.meeting_date)}</div><span class="chip ${r.present?'g':''}">${r.present?'حاضر':'غائب'}</span></div>`).join(''):'<div class="mut">لا توجد اجتماعات مسجّلة</div>'}</div>`;
+  if(hideAtt){if(friOn())h+=H('check','حضور اليوم')+`<div class="card">${friChip([u.id])}</div>`}else h+=H('check','سجل الحضور')+`<div class="card">${att.length?`<div class="pct">${pct(ap)}</div><div class="bar"><i style="width:${ap}%"></i></div>`+att.slice(0,20).map(r=>`<div class="mem"><div class="grow">${fmt(r.meeting_date)}</div><span class="chip ${r.present?'g':''}">${r.present?'حاضر':'غائب'}</span></div>`).join(''):'<div class="mut">لا توجد اجتماعات مسجّلة</div>'}</div>`;
   h+=H('mountain','التحديات المنجزة')+`<div class="card">${dn.length?dn.map(d=>`<div class="mem"><div class="grow">${esc((X.chs.find(c=>c.id===d.challenge_id)||{title:'تحدٍ محذوف'}).title)}</div><span class="chip g">معتمد</span></div>`).join(''):'<div class="mut">لا توجد تحديات منجزة</div>'}</div>`}
  return h}
 
@@ -504,7 +521,7 @@ function chalV(){
  const now=X.chs.filter(vis).filter(c=>c.ends>=today()).sort((a,b)=>a.starts.localeCompare(b.starts)),past=X.chs.filter(vis).filter(c=>c.ends<today()).sort((a,b)=>b.ends.localeCompare(a.ends)),L=chTab==='now'?now:past;
  return H('mountain','التحديات الأسبوعية',isK()?B('chalForm','تحدي جديد','plus'):'')+`<div class="tabs"><button class="btn ${chTab==='now'?'':'s'}" data-a="chTab" data-i="now">الحالية</button><button class="btn ${chTab==='past'?'':'s'}" data-a="chTab" data-i="past">السابقة</button></div>`+(L.length?L.map(chalCard).join(''):empty('mountain','لا توجد تحديات '+(chTab==='now'?'حالية':'سابقة')))}
 function chSetOpen(c){
- const ms=S.users.filter(u=>u.role==='member'&&(!c.team||u.team===c.team)&&(OG()||canEditU(u))).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+ const ms=S.users.filter(u=>u.role==='member'&&(!c.team||u.team===c.team)&&(OG()||canMngU(u))).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
  $('#modal').innerHTML=`<div class="md"><div><h3>إنجاز: ${esc(c.title)}</h3><p class="mut">اعتماد الإنجاز بيضيف ${c.points} نقطة تلقائيًا.</p>${ms.length?ms.map(u=>{const d=X.done.find(x=>x.challenge_id===c.id&&x.member_id===u.id),ok=d&&d.status==='approved';return`<div class="mem"><div class="grow">${esc(u.name)}${d?`<div class="mut">${ok?'معتمد':'طلب الاعتماد'}</div>`:''}</div>${ok?`<button class="btn sm d" data-a="chOk" data-i="${c.id}" data-j="${esc(u.id)}" data-k="0">إلغاء</button>`:`<button class="btn sm" data-a="chOk" data-i="${c.id}" data-j="${esc(u.id)}" data-k="1">اعتماد</button>`}</div>`}).join(''):'<div class="mut">لا يوجد أفراد</div>'}<div class="row" style="margin-top:12px"><button class="btn s" data-a="close">إغلاق</button></div></div></div>`}
 
 /* ---------- لوحة الشرف ---------- */
@@ -544,7 +561,7 @@ function adminV(){if(!me.owner)return empty('gear','للمدير فقط');
  return H('gear','لوحة التحكم')+charts()
  +H('users','الفرق',B('tmForm','إضافة فريق','plus'))+`<div class="card">${TEAMS.map(t=>`<div class="mem"><span class="chip" style="background:${t.c||'#2b7f95'};color:#fff;min-width:28px">&nbsp;</span><div class="grow"><h3>${esc(t.n)}</h3><div class="mut">${cntOf(t.k,'members')} فرد · ${cntOf(t.k,'leaders')} خادم</div></div><div class="row">${B('tmForm','تعديل','edit',t.k,'s')}${cntOf(t.k,'members')+cntOf(t.k,'leaders')===0?`<button class="btn sm d" data-a="tmDel" data-i="${t.k}">${ic('trash')}</button>`:''}</div></div>`).join('')}</div>`
  +H('badge','قائمة الشارات',B('bcForm','إضافة شارة','plus'))+`<div class="card">${X.cat.map(c=>`<div class="mem"><div class="grow"><h3>${esc(c.name)}</h3><div class="mut">ممنوحة لـ ${X.mb.filter(b=>b.badge===c.name).length}</div></div><div class="row">${B('bcForm','تعديل الاسم','edit',c.name,'s')}<button class="btn sm d" data-a="bcDel" data-i="${esc(c.name)}">${ic('trash')}</button></div></div>`).join('')||'<div class="mut">لا توجد شارات</div>'}</div>`
- +H('key','الحسابات',B('memForm','إنشاء حساب','plus')+(me.owner?B('backupAll','نسخة احتياطية','book'):''))+`<div class="card">${us.map(u=>`<div class="mem"><div class="grow"><h3>${esc(u.name)}</h3><div class="mut"><span dir="ltr">${esc(gid(u.id))}</span> · ${rolesTxt(u)}</div></div><div class="row">${B('member','الملف','user',u.id,'s')}${B('memForm','تعديل','edit',u.id,'s')}${B('pwForm','كلمة المرور','key',u.id,'s')}${B('resetDev','فك ربط التليفون','phone',u.id,'s')}${can('users',u.id)?`<button class="btn sm d" data-a="del" data-j="users" data-i="${u.id}">${ic('trash')}</button>`:''}</div></div>`).join('')}</div>`}
+ +H('key','الحسابات',B('memForm','إنشاء حساب','plus')+(me.owner?B('bulkOpen','استيراد من ملف','plus')+B('bulkTpl','تحميل القالب','book')+B('bulkExp','تصدير القائمة','book')+B('backupAll','نسخة احتياطية','book'):''))+`<div class="card">${us.map(u=>`<div class="mem"><div class="grow"><h3>${esc(u.name)}</h3><div class="mut"><span dir="ltr">${esc(gid(u.id))}</span> · ${rolesTxt(u)}</div></div><div class="row">${B('member','الملف','user',u.id,'s')}${B('memForm','تعديل','edit',u.id,'s')}${B('pwForm','كلمة المرور','key',u.id,'s')}${B('resetDev','فك ربط التليفون','phone',u.id,'s')}${can('users',u.id)?`<button class="btn sm d" data-a="del" data-j="users" data-i="${u.id}">${ic('trash')}</button>`:''}</div></div>`).join('')}</div>`}
 
 /* ---------- الإجراءات ---------- */
 const A={
@@ -554,6 +571,7 @@ const A={
  close(){$('#modal').innerHTML=''},
  openTeam(i){if(!inTeam(i)){alert('هذا الفريق غير متاح لك');return}teamK=i;tab='lessons';render();scrollTo(0,0)},
  tab(i){tab=i;render()},
+ msub(i){msub=i==='members'?'members':'leaders';render()},
  copy(v,_,b){try{navigator.clipboard.writeText(v).then(()=>{b.textContent='تم النسخ'},()=>{})}catch(e){}},
  img(id){const p=S.payments.find(x=>x.id===id)||S.images.find(x=>x.id===id);if(p)$('#modal').innerHTML=`<div class="md" data-a="close"><div style="text-align:center"><img src="${esc(p.img)}" style="max-width:100%;border-radius:10px" alt="إيصال"><div class="row c"><button class="btn s">إغلاق</button></div></div></div>`},
  ok(id){if(!isK())return;const p=S.payments.find(x=>x.id===id);if(p){p.ok=true;save();render()}},
@@ -562,12 +580,11 @@ const A={
  lessonForm(id){const n=S.lessons.find(x=>x.id===id)||{},k=id?n.team:teamK;if(!canTeam(k))return;
   const nid=id||uid();form(id?'تعديل درس':'إضافة درس مشروح',[{k:'title',l:'عنوان الدرس',r:1},{k:'text',l:'الشرح',t:'textarea',r:1},{k:'link',l:'رابط فيديو أو ملف للشرح (اختياري)',t:'url'},IMGF],{...n,img:imgOf(nid)},o=>{if(!canTeam(k))return'غير مصرح';const{img,...r}=o;upsert(S.lessons,nid,{...r,team:k});imgSet(nid,img)})},
  tripForm(id){if(!OG())return;const n=S.trips.find(x=>x.id===id)||{};
-  const nid=id||uid();form(id?'تعديل رحلة / نشاط':'إضافة رحلة / نشاط',[{k:'name',l:'اسم الرحلة أو النشاط',r:1},{k:'kind',l:'النوع',t:'select',o:KINDS},{k:'date',l:'التاريخ',t:'date',r:1},{k:'place',l:'المكان',r:1},{k:'price',l:'التكلفة بالجنيه (اختياري)',t:'number'},{k:'desc',l:'وصف مختصر',t:'textarea'},{k:'meet',l:'نقطة التجمع وموعد التحرك'},{k:'map',l:'رابط الموقع على الخريطة (اختياري)',t:'url'},{k:'gear',l:'مستلزمات الرحلة (كل بند في سطر)',t:'textarea'},{k:'roles',l:'توزيع مسؤوليات القادة (سطر لكل مسؤولية)',t:'textarea'},IMGF],{...n,img:imgOf(nid)},o=>{if(!OG())return'غير مصرح';const{img,...r}=o;upsert(S.trips,nid,r);imgSet(nid,img)})},
- payInfo(){if(!me.owner)return;form('بيانات الدفع',[{k:'phone',l:'رقم الهاتف',t:'tel'},{k:'insta',l:'حساب إنستاباي'}],{phone:S.settings.phone,insta:S.settings.insta},o=>{if(!me.owner)return'غير مصرح';Object.assign(S.settings,{phone:o.phone,insta:o.insta})})},
- payNew(){const L=[...S.trips].filter(t=>t.date>=today()).sort((a,b)=>a.date.localeCompare(b.date));if(!L.length){alert('لا توجد رحلات قادمة لرفع إيصال لها');return}
-  form('رفع إيصال دفع',[{k:'trip',l:'الرحلة أو النشاط',t:'select',o:L.map(t=>[t.id,esc(t.name)+' · '+fmt(t.date)])},{k:'payer',l:'اسم صاحب الإيصال (اللي حوّل الفلوس)',r:1},{k:'img',l:'صورة إيصال التحويل',t:'file',r:1,mx:900}],{trip:L[0].id,payer:me.name},o=>{if(!o.img)return'ارفع صورة الإيصال';const pn=(o.payer||'').trim();if(!pn)return'اكتب اسم صاحب الإيصال';S.payments.push({id:uid(),trip:o.trip,user:me.id,payer:pn,img:o.img,date:today(),ok:false})},payCard().replace(/<button[^>]*>.*?<\/button>/g,''))},
+  const nid=id||uid();form(id?'تعديل رحلة / نشاط':'إضافة رحلة / نشاط',[{k:'name',l:'اسم الرحلة أو النشاط',r:1},{k:'kind',l:'النوع',t:'select',o:KINDS},{k:'date',l:'التاريخ',t:'date',r:1},{k:'place',l:'المكان',r:1},{k:'price',l:'التكلفة بالجنيه (اختياري)',t:'number'},{k:'desc',l:'وصف مختصر',t:'textarea'},{k:'meet',l:'نقطة التجمع وموعد التحرك'},{k:'map',l:'رابط الموقع على الخريطة (اختياري)',t:'url'},{k:'gear',l:'مستلزمات الرحلة (كل بند في سطر)',t:'textarea'},{k:'roles',l:'توزيع مسؤوليات القادة (سطر لكل مسؤولية)',t:'textarea'},{k:'teams',l:'الفرق المستهدفة (بدون اختيار = يظهر للجميع)',t:'teams'},{k:'pays',l:'طرق الدفع الخاصة بهذه الرحلة',t:'pays'},IMGF],{...n,img:imgOf(nid)},o=>{if(!OG())return'غير مصرح';const{img,...r}=o;r.teams=String(r.teams||'').split(',').filter(k=>TEAMS.some(t=>t.k===k));try{r.pays=JSON.parse(r.pays||'[]').filter(x=>x&&(x.l||x.d)).map(x=>({l:String(x.l||'').slice(0,60),d:String(x.d||'').slice(0,200)}))}catch(_){r.pays=[]}upsert(S.trips,nid,r);imgSet(nid,img)})},
+ payNew(){const L=[...TR()].filter(t=>t.date>=today()).sort((a,b)=>a.date.localeCompare(b.date));if(!L.length){alert('لا توجد رحلات قادمة لرفع إيصال لها');return}
+  form('رفع إيصال دفع',[{k:'trip',l:'الرحلة أو النشاط',t:'select',o:L.map(t=>[t.id,esc(t.name)+' · '+fmt(t.date)])},{k:'payer',l:'اسم صاحب الإيصال (اللي حوّل الفلوس)',r:1},{k:'img',l:'صورة إيصال التحويل',t:'file',r:1,mx:900}],{trip:L[0].id,payer:me.name},o=>{if(!o.img)return'ارفع صورة الإيصال';const pn=(o.payer||'').trim();if(!pn)return'اكتب اسم صاحب الإيصال';S.payments.push({id:uid(),trip:o.trip,user:me.id,payer:pn,img:o.img,date:today(),ok:false})})},
  pay(id){const t=S.trips.find(x=>x.id===id);if(!t)return;
-  form('إيصال دفع: '+esc(t.name),[{k:'payer',l:'اسم صاحب الإيصال (اللي حوّل الفلوس)',r:1},{k:'img',l:'صورة إيصال التحويل',t:'file',r:1,mx:900}],{payer:me.name},o=>{if(!o.img)return'ارفع صورة الإيصال';const pn=(o.payer||'').trim();if(!pn)return'اكتب اسم صاحب الإيصال';S.payments.push({id:uid(),trip:id,user:me.id,payer:pn,img:o.img,date:today(),ok:false})},payCard().replace(/<button[^>]*>.*?<\/button>/g,'').replace(/ data-a="img"/g,''))},
+  form('إيصال دفع: '+esc(t.name),[{k:'payer',l:'اسم صاحب الإيصال (اللي حوّل الفلوس)',r:1},{k:'img',l:'صورة إيصال التحويل',t:'file',r:1,mx:900}],{payer:me.name},o=>{if(!o.img)return'ارفع صورة الإيصال';const pn=(o.payer||'').trim();if(!pn)return'اكتب اسم صاحب الإيصال';S.payments.push({id:uid(),trip:id,user:me.id,payer:pn,img:o.img,date:today(),ok:false})},payBox(t))},
  memForm(id){let u=S.users.find(x=>x.id===id);if(u?!canEditU(u):!canAdd(teamK))return;
   if(u&&u.role==='leader'&&!me.owner){alert('قائد الفريق بيعدّله المدير فقط');return}
   if(u&&u.linked){if(!(u.role==='member'&&(OG()||leaderIn(u.team))))return alert('الصفة الإضافية بيعدّلها المدير من حساب الشخص الأساسي');
@@ -623,7 +640,7 @@ const A={
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='hodoor-'+k+'-'+today().slice(0,7)+'.csv';a.click()},
  attend(){if(!canAtt(teamK))return;const mem=kids(teamK);if(!mem.length){alert('أضف أفرادًا للفريق أولًا');return}
   $('#modal').innerHTML=`<div class="md"><div><h3>تسجيل حضور ${tName(teamK)}</h3><form data-f="attend"><label>تاريخ الاجتماع</label><input type="date" name="d" required value="${today()}">
-  <label>الحاضرون</label>${mem.map(u=>`<label class="chk"><input type="checkbox" name="p" value="${esc(u.id)}" checked> ${esc(u.name)}</label>`).join('')}
+  <label>الحاضرون</label>${mem.map(u=>`<label class="chk"><input type="checkbox" name="p" value="${esc(u.id)}"> ${esc(u.name)}</label>`).join('')}
   <div class="row" style="margin-top:14px"><button class="btn">حفظ</button><button type="button" class="btn s" data-a="close">إلغاء</button></div></form></div></div>`}
 };
 
@@ -632,7 +649,7 @@ Object.assign(A,{
  backTeam(k){view='teams';teamK=k;memberK=null;tab='members';render();scrollTo(0,0)},
  attend(id){if(!canAtt(teamK))return;const mem=kids(teamK);if(!mem.length){alert('أضف أفرادًا للفريق أولًا');return}const m=id?S.meetings.find(x=>x.id===id):null;
   $('#modal').innerHTML=`<div class="md"><div><h3>${m?'تعديل':'تسجيل'} حضور ${esc(tName(teamK))}</h3><form data-f="attend"><input type="hidden" name="mid" value="${m?m.id:''}"><label>تاريخ الاجتماع</label><input type="date" name="d" required value="${m?m.date:today()}">
-  <label>تسجيل سريع بالرقم التعريفي أو QR</label><div class="row" style="margin:0"><input id="scanId" dir="ltr" placeholder="GT0001" style="flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();document.querySelector('[data-a=scanAdd]').click()}"><button type="button" class="btn s" data-a="scanAdd">تسجيل</button><button type="button" class="btn s" data-a="scanCam">📷 مسح</button></div><div id="scanMsg" class="mut"></div><video id="scanVid" playsinline muted style="display:none;width:100%;border-radius:12px;margin:6px 0"></video><label>الحاضرون (غير المحدد = غائب)</label>${mem.map(u=>`<label class="chk"><input type="checkbox" name="p" value="${esc(u.id)}" ${!m||m.present.includes(u.id)?'checked':''}> ${esc(u.name)}</label>`).join('')}
+  <label>تسجيل سريع بالرقم التعريفي أو QR</label><div class="row" style="margin:0"><input id="scanId" dir="ltr" placeholder="GT0001" style="flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();document.querySelector('[data-a=scanAdd]').click()}"><button type="button" class="btn s" data-a="scanAdd">تسجيل</button><button type="button" class="btn s" data-a="scanCam">📷 مسح</button></div><div id="scanMsg" class="mut"></div><video id="scanVid" playsinline muted style="display:none;width:100%;border-radius:12px;margin:6px 0"></video><label>الحاضرون (غير المحدد = غائب)</label>${mem.map(u=>`<label class="chk"><input type="checkbox" name="p" value="${esc(u.id)}" ${m&&m.present.includes(u.id)?'checked':''}> ${esc(u.name)}</label>`).join('')}
   <div class="row" style="margin-top:14px"><button class="btn">حفظ</button><button type="button" class="btn s" data-a="close">إلغاء</button></div></form></div></div>`},
  /* طلائع */
  sqForm(id){const s=X.sq.find(x=>x.id===id);if(!canTeam(s?s.team:teamK))return;const tk=s?s.team:teamK;
@@ -727,7 +744,13 @@ const loadJS=u=>new Promise((ok,no)=>{const x=document.createElement('script');x
 async function loadQR(){if(window.qrcode)return;for(const u of ['https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js','https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/dist/qrcode.js','https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.3/qrcode.js']){try{await loadJS(u);if(window.qrcode)return}catch(e){}}throw new Error('qr')}
 function scanHit(raw){const msg=$('#scanMsg');if(!msg)return;const v=norm(String(raw||'').replace(/^fanar:/i,'')),r=kids(teamK).find(u=>u.id===v||u.linked===v);
  if(!r){msg.textContent='✗ '+gid(v)+' مش مخدوم في الفريق ده';return}
- const c=[...document.querySelectorAll('#modal [name=p]')].find(x=>x.value===r.id);if(c){c.checked=true;msg.textContent='✓ '+r.name+' حاضر'}}
+ const c=[...document.querySelectorAll('#modal [name=p]')].find(x=>x.value===r.id);
+ if(c){if(c.checked){msg.textContent='✓ '+r.name+' (مسجّل حضوره بالفعل)';return}
+  c.checked=true;const f=$('#modal form[data-f=attend]');
+  if(f&&canAtt(teamK)){const el=f.elements;let m=el.mid.value&&S.meetings.find(x=>x.id===el.mid.value);
+   if(!m){m={id:uid(),team:teamK,date:el.d.value||today(),present:[]};S.meetings.push(m);el.mid.value=m.id}
+   m.date=el.d.value||m.date;m.present=[...f.querySelectorAll('[name=p]:checked')].map(x=>x.value);save();q.then(loadX)}
+  msg.textContent='✓ '+r.name+' حاضر'}}
 Object.assign(A,{
  async myQr(){$('#modal').innerHTML='<div class="md"><div><h3>رمزي (QR)</h3><div id="qrbox" class="mut">جاري التحميل…</div><div class="row" style="margin-top:14px"><button type="button" class="btn s" data-a="close">إغلاق</button></div></div></div>';
   try{await loadQR();const q=qrcode(0,'M');q.addData('FANAR:'+me.id);q.make();$('#qrbox').innerHTML='<div style="background:#fff;padding:12px;border-radius:12px;display:inline-block">'+q.createSvgTag(6,0)+'</div><div dir="ltr" style="font-weight:700;margin-top:8px">'+esc(gid(me.id))+'</div>'}
@@ -790,6 +813,85 @@ Object.assign(A,{
  fuNo(id){const u=S.users.find(x=>x.id===id);if(!u)return;const r=X.fu.find(x=>x.member_id===id&&X.fw&&x.week===X.fw.week);
   form('سبب عدم الافتقاد: '+esc(u.name),[{k:'reason',l:'اكتب سبب عدم الافتقاد',t:'textarea',r:1}],{reason:r&&!r.visited?(r.reason||''):''},o=>{const t=(o.reason||'').trim();if(!t)return'اكتب سبب عدم الافتقاد';return rpcF('fz_followup_set',{p_member:id,p_visited:false,p_reason:t})})}
 });
+/* ===== استيراد وتصدير جماعي للحسابات (للمدير فقط) ===== */
+const BK={H:['الاسم','الفريق','الصفة','الهاتف','العنوان','تاريخ الميلاد','المرحلة','اللقب','الخادم المسؤول','اسم جهة الطوارئ','هاتف الطوارئ','كلمة المرور'],
+K:{name:['الاسم','الاسم بالكامل'],team:['الفريق'],role:['الصفة','الصلاحية'],phone:['الهاتف','رقم الهاتف'],address:['العنوان'],birth:['تاريخ الميلاد'],grade:['المرحلة','المرحلة الدراسية'],nick:['اللقب'],khadem:['الخادم المسؤول'],ename:['اسم جهة الطوارئ'],ephone:['هاتف الطوارئ'],pw:['كلمة المرور']},
+R:{'مخدوم':'member','خادم':'khadem','قائد فريق':'leader','قائد مجموعة':'gl'},RT:{member:'مخدوم',khadem:'خادم',leader:'قائد فريق'},rows:[],res:null,busy:false};
+const bkN=s=>String(s==null?'':s).trim().replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').toLowerCase();
+const bkDig=s=>String(s==null?'':s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+const bkLoad=async()=>{if(window.XLSX)return;await loadJS('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');if(!window.XLSX)throw new Error('xlsx')};
+const bkPhone=v=>{let s=bkDig(v).replace(/[\s\-]/g,'');if(/^1\d{9}$/.test(s))s='0'+s;return s};
+const bkD=(y,m,d)=>{const x=new Date(Date.UTC(y,m-1,d));return x.getUTCFullYear()===y&&x.getUTCMonth()===m-1&&x.getUTCDate()===d?x:null};
+const bkDate=v=>{if(v===''||v==null||String(v).trim()==='')return'';let d=null;
+ if(typeof v==='number')d=new Date(Date.UTC(1899,11,30)+Math.round(v)*864e5);
+ else{const s=bkDig(v).trim();let m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/);if(m)d=bkD(+m[1],+m[2],+m[3]);else if(m=s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/))d=bkD(+m[3],+m[2],+m[1])}
+ if(!d||isNaN(d))return null;const y=d.getUTCFullYear();return y<1940||y>new Date().getFullYear()?null:d.toISOString().slice(0,10)};
+const bkPw=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>'abcdefghjkmnpqrstuvwxyz23456789'[n%31]).join('');
+const bkMsg=h=>{const b=$('#bkOut');if(b)b.innerHTML=h};
+const bkRetry=async fn=>{for(let i=0;;i++){try{return await fn()}catch(e){const t=((e&&e.message)||'')+' '+((e&&e.status)||'');if(i<6&&/rate limit|too many|429/i.test(t)){bkMsg('<p>وصلنا لحد التسجيل المسموح في Supabase. هستنى 30 ثانية وأكمل تلقائيًا…</p>');await new Promise(r=>setTimeout(r,30000));continue}throw e}}};
+const bkWb=sheets=>{const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};sheets.forEach(([n,aoa,w])=>{const ws=XLSX.utils.aoa_to_sheet(aoa);if(w)ws['!cols']=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)});return wb};
+const bkDl=(wb,name)=>{const a=XLSX.write(wb,{type:'array',bookType:'xlsx'}),u=URL.createObjectURL(new Blob([a],{type:'application/octet-stream'})),l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)};
+async function bkRead(f){await bkLoad();
+ const wb=/\.csv$/i.test(f.name)?XLSX.read(await f.text(),{type:'string'}):XLSX.read(await f.arrayBuffer(),{type:'array'});
+ const sn=wb.SheetNames.includes('المستخدمين')?'المستخدمين':wb.SheetNames[0],js=XLSX.utils.sheet_to_json(wb.Sheets[sn],{defval:'',raw:true});
+ if(!js.length)throw new Error('الملف فاضي أو مفيش بيانات تحت العناوين');
+ if(!Object.keys(js[0]).some(c=>BK.K.name.some(h=>bkN(h)===bkN(c))))throw new Error('مش لاقي عمود «الاسم». استخدم قالب الموقع.');
+ const seen=new Set(),out=[];
+ js.forEach((r,i)=>{if(!Object.values(r).some(v=>String(v).trim()))return;
+  const g=k=>{for(const h of BK.K[k])for(const c in r)if(bkN(c)===bkN(h))return r[c];return''};
+  const o={line:i+2,name:String(g('name')).trim(),teamRaw:g('team'),roleRaw:g('role'),phone:bkPhone(g('phone')),address:String(g('address')).trim(),grade:String(g('grade')).trim(),nick:String(g('nick')).trim(),khadem:String(g('khadem')).trim(),ename:String(g('ename')).trim(),ephone:bkPhone(g('ephone')),pw:String(g('pw')).trim(),err:[]};
+  const tm=TEAMS.find(t=>bkN(t.n)===bkN(o.teamRaw)||t.k===bkN(o.teamRaw));if(tm)o.team=tm.k;else o.err.push('الفريق غير معروف');
+  const rt=bkN(o.roleRaw),rk=rt?Object.keys(BK.R).find(k=>bkN(k)===rt):'مخدوم';
+  if(rk){const v=BK.R[rk];o.gl=v==='gl';o.role=o.gl?'khadem':v}else o.err.push('الصفة غير صحيحة');
+  if(o.name.length<2)o.err.push('الاسم مطلوب');
+  const bd=bkDate(g('birth'));if(bd===null)o.err.push('تاريخ الميلاد غير صالح');else{o.birth=bd;o.age=bd?String(Math.floor((Date.now()-new Date(bd))/31557600000)):''}
+  if(o.pw&&o.pw.length<6)o.err.push('كلمة المرور أقل من 6 أحرف');
+  if(tm&&o.name.length>1){const k=tm.k+'|'+bkN(o.name);if(seen.has(k))o.err.push('مكرر داخل الملف');else if(S.users.some(u=>u.team===tm.k&&bkN(u.name)===bkN(o.name)))o.err.push('موجود بالفعل في الموقع');seen.add(k)}
+  out.push(o)});
+ if(!out.length)throw new Error('مفيش صفوف بيانات');return out}
+function bkPrev(){const ok=BK.rows.filter(r=>!r.err.length).length,bad=BK.rows.length-ok;
+ bkMsg(`<div class="row"><span class="chip g">جاهز للإنشاء: ${ok}</span>${bad?`<span class="chip" style="background:var(--red);color:#fff">فيه أخطاء (هتتخطّى): ${bad}</span>`:''}</div><div style="max-height:40vh;overflow:auto">${BK.rows.map(r=>`<div class="mem"><div class="grow"><h3>${esc(r.name||'—')}</h3><div class="mut">${esc(r.team?tName(r.team):String(r.teamRaw||'—'))} · ${esc(r.gl?'قائد مجموعة':(BK.RT[r.role]||String(r.roleRaw)))} · سطر ${r.line}</div>${r.err.length?`<div style="color:var(--red)">${esc(r.err.join('، '))}</div>`:''}</div></div>`).join('')}</div>`);
+ const go=$('#bkGo');if(go)go.style.display=ok?'':'none'}
+async function bkRun(){if(!me.owner||BK.busy)return;
+ const ord=BK.rows.filter(r=>!r.err.length).sort((a,b)=>(a.role==='member')-(b.role==='member'));if(!ord.length)return;
+ if(!confirm('هيتم إنشاء '+ord.length+' حساب جديد. تكمل؟'))return;
+ BK.busy=true;const bt=$('#bkBtns');if(bt)bt.style.display='none';const res=[],made={};
+ for(let i=0;i<ord.length;i++){const o=ord[i],r={name:o.name,team:tName(o.team),role:o.gl?'قائد مجموعة':BK.RT[o.role],id:'',pw:'',st:''};res.push(r);
+  bkMsg(`<p>جاري إنشاء الحسابات… ${i+1} من ${ord.length}</p><p class="mut">متقفلش الصفحة لحد ما يخلص.</p>`);
+  try{
+   const g=await db.rpc('fz_next_id',{p_role:o.role,p_team:o.team,p_gl:!!o.gl});
+   if(g.error||!g.data)throw new Error((g.error&&g.error.message)||'تعذّر توليد الرقم التعريفي');
+   const id=g.data,pw=o.pw||bkPw(),nu=await bkRetry(()=>mkUser({id,name:o.name,pw,team:o.team,role:o.role}));
+   let kh='',w='';
+   if(o.role==='member'&&o.khadem){const k=bkN(o.khadem),x=S.users.find(u=>u.team===o.team&&isStaff(u)&&(bkN(u.name)===k||u.id===k));kh=x?(x.linked||x.id):(made[o.team+'|'+k]||'');if(!kh)w='الخادم المسؤول غير موجود'}
+   Object.assign(nu,{nick:o.nick,khadem:kh,badges:[],ename:o.ename,ephone:o.ephone,phone:o.phone,address:o.address,age:o.age||'',birth:o.birth||'',grade:o.grade});
+   if(o.gl)nu.gl=true;
+   if(o.role!=='member')made[o.team+'|'+bkN(o.name)]=id;
+   S.users.push(nu);save();await q;
+   r.id=gid(id);r.pw=pw;r.st=w?'تم — '+w:'تم'
+  }catch(e){r.st='فشل: '+((e&&e.message)||'خطأ')}
+  await new Promise(z=>setTimeout(z,350))}
+ try{await q;await loadAll()}catch(e){}
+ res.forEach(r=>{if(r.id&&!S.users.some(u=>gid(u.id)===r.id))r.st='أُنشئ الدخول لكن لم تُحفظ البيانات — راجعه'});
+ BK.res=res;BK.busy=false;const okN=res.filter(r=>r.st.startsWith('تم')).length;
+ bkMsg(`<p><b>انتهى: ${okN} نجح من ${res.length}</b></p><p class="mut">نزّل ملف النتيجة: فيه الأرقام التعريفية وكلمات المرور. احفظه في مكان آمن ومتشاركوش مع حد.</p>`);
+ const b2=$('#bkBtns');if(b2){b2.style.display='';const go=$('#bkGo');if(go)go.style.display='none';b2.insertAdjacentHTML('afterbegin',B('bulkRes','تنزيل ملف النتيجة','book'))}
+ render()}
+Object.assign(A,{
+ bulkRun:bkRun,
+ bulkOpen(){if(!me.owner)return;BK.rows=[];BK.res=null;
+  $('#modal').innerHTML=`<div class="md"><div><h3>استيراد حسابات من ملف</h3><p class="mut">نزّل القالب واملاه ثم ارفعه هنا. هتشوف معاينة وتأكيد قبل إنشاء أي حساب.</p><input type="file" id="bkF" accept=".xlsx,.xls,.csv"><div id="bkOut" style="margin-top:12px"></div><div class="row" id="bkBtns" style="margin-top:14px"><button type="button" class="btn" id="bkGo" data-a="bulkRun" style="display:none">إنشاء الحسابات</button><button type="button" class="btn s" data-a="bulkTpl">تحميل القالب</button><button type="button" class="btn s" data-a="close">إغلاق</button></div></div></div>`;
+  $('#bkF').onchange=async e=>{const f=e.target.files[0];if(!f)return;bkMsg('<p>جاري قراءة الملف…</p>');try{BK.rows=await bkRead(f);bkPrev()}catch(x){BK.rows=[];bkMsg(`<div style="color:var(--red)">${esc(x.message||'تعذّر قراءة الملف')}</div>`);const go=$('#bkGo');if(go)go.style.display='none'}}},
+ async bulkTpl(){if(!me.owner)return;try{await bkLoad()}catch(e){return alert('تعذّر تحميل مكتبة Excel. اتأكد من الاتصال بالنت.')}
+  const info=[['تعليمات ملء القالب'],[''],['الإلزامي: الاسم والفريق. باقي الأعمدة اختيارية.'],['الصفة: مخدوم (الافتراضي) أو خادم أو قائد فريق أو قائد مجموعة.'],['الفريق: اكتب اسم الفريق زي ما هو مكتوب تحت.'],['تاريخ الميلاد: بصيغة 2012-05-30 أو 30/5/2012.'],['الخادم المسؤول (للمخدوم): اسم خادم أو قائد في نفس الفريق أو رقمه التعريفي، وممكن يكون مكتوب في نفس الملف.'],['كلمة المرور: لو سبتها فاضية بتتولّد تلقائيًا. لو كتبتها تكون 6 أحرف أو أكتر.'],['الرقم التعريفي بيتولّد تلقائيًا، ماتكتبوش.'],['نفس الاسم في نفس الفريق بيتخطّى (يعتبر مكرر).'],['مثال: أحمد محمد علي | كشافة | مخدوم | 01012345678'],[''],['الفرق المتاحة:'],...TEAMS.map(t=>[t.n])];
+  bkDl(bkWb([['المستخدمين',[BK.H],BK.H.map(h=>Math.max(14,h.length+4))],['تعليمات',info,[100]]]),'قالب-استيراد-الحسابات.xlsx')},
+ async bulkRes(){if(!me.owner||!BK.res)return;await bkLoad();bkDl(bkWb([['النتيجة',[['الاسم','الفريق','الصفة','الرقم التعريفي','كلمة المرور','الحالة'],...BK.res.map(r=>[r.name,r.team,r.role,r.id,r.pw,r.st])],[24,14,12,16,16,40]]]),'نتيجة-الاستيراد.xlsx')},
+ async bulkExp(){if(!me.owner)return;if(!confirm('الملف فيه بيانات شخصية للأعضاء. احفظه في مكان آمن ومتشاركوش مع حد. تكمل؟'))return;
+  try{await bkLoad()}catch(e){return alert('تعذّر تحميل مكتبة Excel. اتأكد من الاتصال بالنت.')}
+  const rows=S.users.filter(u=>!u.linked).map(u=>[gid(u.id),u.name,tName(u.team),u.owner?'مدير':u.gl?'قائد مجموعة':(BK.RT[u.role]||''),u.phone||'',u.address||'',u.birth||'',u.grade||'']);
+  bkDl(bkWb([['المستخدمين',[['الرقم التعريفي','الاسم','الفريق','الصفة','الهاتف','العنوان','تاريخ الميلاد','المرحلة'],...rows],[16,24,14,12,16,28,14,16]]]),'قائمة-الأعضاء.xlsx')}
+});
+
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
  if(a==='del'){const col=b.dataset.j,id=b.dataset.i;if(!can(col,id))return;ask('هل أنت متأكد من الحذف؟',()=>{S[col]=S[col].filter(x=>x.id!==id);S.images=S.images.filter(x=>x.id!==id);if(col==='users'){S.users=S.users.filter(x=>x.linked!==id);S.meetings.forEach(m=>m.present=m.present.filter(p=>p!==id))}});return}
  A[a]&&A[a](b.dataset.i,b.dataset.j,b)});
