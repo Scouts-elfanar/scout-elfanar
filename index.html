@@ -229,8 +229,8 @@ const imgOf=id=>(S.images.find(i=>i.id===id)||{}).img||'';
 const pic=id=>{const v=imgOf(id);return v?`<img class="pic" src="${esc(v)}" data-a="img" data-i="${id}" alt="">`:''};
 const imgSet=(id,v)=>{const x=S.images.find(i=>i.id===id);if(!v){S.images=S.images.filter(i=>i.id!==id);return}x?x.img=v:S.images.push({id,img:v})};
 const H=(i,t,b='')=>`<h2><span class="t">${ic(i)}${t}</span>${b}</h2>`;
-const B=(a,t,i,id,cls='')=>`<button class="btn sm ${cls}" data-a="${a}"${id?` data-i="${id}"`:''}>${i?ic(i):''}${t}</button>`;
-const ED=(a,col,id,ok)=>ok?`<div class="row">${B(a,'تعديل','edit',id,'s')}${can(col,id)?`<button class="btn sm d" data-a="del" data-j="${col}" data-i="${id}">${ic('trash')}حذف</button>`:''}</div>`:'';
+const B=(a,t,i,id,cls='')=>`<button class="btn sm ${cls}" data-a="${a}"${id?` data-i="${esc(id)}"`:''}>${i?ic(i):''}${t}</button>`;
+const ED=(a,col,id,ok)=>ok?`<div class="row">${B(a,'تعديل','edit',id,'s')}${can(col,id)?`<button class="btn sm d" data-a="del" data-j="${esc(col)}" data-i="${esc(id)}">${ic('trash')}حذف</button>`:''}</div>`:'';
 function pctOf(u){return attOf(u.id)}
 function can(col,id){const x=S[col].find(i=>i.id===id);if(!x)return false;
  return col==='signups'?(isK()||x.user===me.id):['news','trips','challenges'].includes(col)?OG():col==='suggestions'?isK():col==='meetings'?canAtt(x.team):col==='lessons'?canTeam(x.team):!!(me&&me.owner)&&(col!=='users'||(x.id!==me.id&&!x.owner))}
@@ -827,7 +827,7 @@ addEventListener('appinstalled',()=>{dp=null;set(0)});
 document.addEventListener('click',async e=>{if(!e.target.closest('#inst'))return;
 if(dp){dp.prompt();try{await dp.userChoice}catch(_){}dp=null;set(0)}else if(ios)alert('لتثبيت التطبيق على الأيفون: اضغط زر المشاركة (⬆) في Safari ثم «إضافة إلى الشاشة الرئيسية».');else alert('افتح قائمة المتصفح واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».')});
 })();
-if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=24').catch(()=>{}));
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=25').catch(()=>{}));
 </script>
 <script>document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&(e.code==='KeyU'||String(e.key).toLowerCase()==='u'))e.preventDefault()},true);</script>
 </body>
