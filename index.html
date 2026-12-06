@@ -76,10 +76,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--g2);border-color
 .chk{display:flex;gap:8px;align-items:center;padding:5px 0;color:var(--ink);font-size:15px;margin:0}.chk input{width:auto}
 .tabs{display:flex;gap:6px;margin:12px 0}
 a{color:var(--g2);font-weight:600}
-.t-scouts{--t:#2d8a4e}.t-adv{--t:#c0392b}.t-rovers{--t:#1f5fa8}
+.t-scouts{--t:#2a8a45}.t-adv{--t:#c0392b}.t-rovers{--t:#1f5fa8}.t-guides{--t:#2a8a45}
 .tc{border-top:6px solid var(--t)}.tc h3{color:var(--t)}.tc .tic{color:var(--t);background:color-mix(in srgb,var(--t) 15%,transparent)}
 .tw h2{color:var(--t)}.tw .card{border-inline-start:5px solid var(--t)}.tw .btn:not(.s):not(.d){background:var(--t)}.tw .chip.g{background:var(--t)}.tw .pct{color:var(--t)}.tw .bar i{background:var(--t)}
-@media(prefers-color-scheme:dark){.t-scouts{--t:#4fb36f}.t-adv{--t:#e0705f}.t-rovers{--t:#5b9be0}.tw .btn:not(.s):not(.d),.tw .chip.g{color:#0f1a10}body::after{opacity:.14}}
+@media(prefers-color-scheme:dark){.t-scouts{--t:#4fb36f}.t-adv{--t:#e0705f}.t-rovers{--t:#5b9be0}.t-guides{--t:#4fb36f}.tw .btn:not(.s):not(.d),.tw .chip.g{color:#0f1a10}body::after{opacity:.14}}
 body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.09;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cg fill='%232b7f95'%3E%3Cpath d='M30 8c-6 10-6 18 0 26 6-8 6-16 0-26z'/%3E%3Cpath d='M30 30c-12-6-20 2-18 10 3-6 8-8 14-6z'/%3E%3Cpath d='M30 30c12-6 20 2 18 10-3-6-8-8-14-6z'/%3E%3Crect x='22' y='36' width='16' height='3' rx='1'/%3E%3Cpath d='M30 39l-4 10h8z'/%3E%3Cpath d='M88 112l22-34 22 34z'/%3E%3Cpath d='M118 14l12 18h-24zM118 26l14 20h-28z'/%3E%3Crect x='116' y='46' width='4' height='7'/%3E%3C/g%3E%3C/svg%3E")}
 .bn{position:fixed;bottom:0;inset-inline:0;z-index:6;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px)}.bn button{flex:1;background:none;border:0;padding:7px 2px;display:grid;justify-items:center;font-size:11px;color:var(--mut);cursor:pointer}.bn button.on{color:var(--g2);font-weight:700}main{padding-bottom:84px}
 .pic{width:100%;max-height:280px;object-fit:cover;border-radius:12px;margin:6px 0;cursor:zoom-in}
@@ -858,7 +858,7 @@ function teamCss(){let s=document.getElementById('tcss');if(!s){s=document.creat
 async function loadX(){if(!me||!db)return;
  const [tm,sq,sm,pts,chs,dn,cat,mb,att,lf,li,cnt,rp,fu,fw]=await Promise.all([qd('fz_teams','sort'),qd('fz_squads','created_at'),qd('fz_squad_members'),qd('fz_points','created_at'),qd('fz_challenges','starts'),qd('fz_challenge_done'),qd('fz_badge_catalog','name'),qd('fz_member_badges'),qd('attendance','meeting_date'),qd('fz_lib_folders','name'),qd('fz_lib_items','created_at'),db.rpc('fz_team_counts').then(r=>r.error?null:r.data,()=>null),qd('fz_challenge_replies','created_at'),qd('fz_followups','week'),db.rpc('fz_followup_week').then(r=>r.error?null:r.data,()=>null)]);
  if(!me)return;
- if(tm&&tm.length){TEAMS=tm.map(t=>({k:t.k,n:t.name,i:ICO[t.k]||'users',c:t.color,l:t.logo||'',d:t.id_letter||''}));teamCss()}
+ if(tm&&tm.length){TEAMS=tm.map(t=>({k:t.k,n:t.name,i:ICO[t.k]||'users',c:({scouts:'#2a8a45',guides:'#2a8a45',rovers:'#1f5fa8',adv:'#c0392b'})[t.k]||t.color,l:t.logo||'',d:t.id_letter||''}));teamCss()}
  const set=(k,v)=>{if(v)X[k]=v};set('sq',sq);set('sm',sm);set('pts',pts);set('chs',chs);set('done',dn);set('cat',cat);set('mb',mb);set('att',att);set('lf',lf);set('li',li);set('cnt',cnt);set('rp',rp);set('fu',fu);if(fw)X.fw=fw;
  if(!$('#modal').innerHTML)render()}
 const hTeams=()=>TEAMS.filter(t=>inTeam(t.k));
@@ -1456,7 +1456,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me&&!offl
  document.addEventListener('click',async e=>{if(!e.target.closest('#inst'))return;mark();
  if(dp){dp.prompt();try{await dp.userChoice}catch(_){}dp=null}else if(ios)alert('لتثبيت التطبيق على الأيفون: اضغط زر المشاركة (⬆) في Safari ثم «إضافة إلى الشاشة الرئيسية».');else alert('افتح قائمة المتصفح واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».');set(0)});
 })();
-if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=48').catch(()=>{}));
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=51').catch(()=>{}));
 </script>
 <script>document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&(e.code==='KeyU'||String(e.key).toLowerCase()==='u'))e.preventDefault()},true);</script>
 <script>
