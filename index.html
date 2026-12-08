@@ -635,11 +635,11 @@ function save(){q=q.then(async()=>{
 async function logEvent(action){try{await db.from('login_log').insert({user_id:me.id,name:me.name,action})}catch(e){}}
 async function loadLogs(){const {data}=await db.from('login_log').select('*').order('at',{ascending:false}).limit(100);LOGS=data||[]}
 function syncExtras(pu,o){const P=pu.id,want=[];
- for(let i=1;i<=3;i++){const tm=o['x'+i+'t'],rr=o['x'+i+'r'];if(tm&&tm!==pu.team&&!want.some(w=>w.team===tm))want.push({team:tm,role:['member','khadem','leader'].includes(rr)?rr:'member'})}
+ for(let i=1;i<=3;i++){const tm=o['x'+i+'t'],rr=o['x'+i+'r'];if(tm&&tm!==pu.team&&!want.some(w=>w.team===tm))want.push({team:tm,role:RANKS.includes(rr)?'khadem':['member','khadem','leader'].includes(rr)?rr:'member',rank:RANKS.includes(rr)?rr:''})}
  S.users=S.users.filter(x=>x.linked!==P||want.some(w=>w.team===x.team));
  want.forEach(w=>{const s=S.users.find(x=>x.linked===P&&x.team===w.team);
-  if(s){Object.assign(s,{name:pu.name,nick:pu.nick||'',photo:pu.photo||'',role:w.role});if(w.role!=='member')s.khadem=''}
-  else S.users.push({id:P+'x'+String(w.team).replace(/[^a-z0-9]/g,''),name:pu.name,role:w.role,team:w.team,owner:false,linked:P,nick:pu.nick||'',phone:'',address:'',age:'',photo:pu.photo||'',badges:[],khadem:''})})}
+  if(s){Object.assign(s,{name:pu.name,nick:pu.nick||'',photo:pu.photo||'',role:w.role,rank:w.rank});if(w.role!=='member')s.khadem=''}
+  else S.users.push({id:P+'x'+String(w.team).replace(/[^a-z0-9]/g,''),name:pu.name,role:w.role,team:w.team,owner:false,linked:P,nick:pu.nick||'',phone:'',address:'',age:'',photo:pu.photo||'',badges:[],khadem:'',rank:w.rank})})}
 async function mkUser(o){
  const tmp=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
  if(String(o.pw||'').length<6)throw new Error('كلمة المرور 6 أحرف على الأقل');const al=await db.rpc('fz_allow_signup',{p_id:o.id,p_team:o.team,p_role:o.role});if(al.error)throw al.error;const {error}=await tmp.auth.signUp({email:mail(o.id),password:o.pw});if(error)throw error;
@@ -1107,7 +1107,7 @@ const A={
    if(canStaff){const tk=u?u.team:teamK;f.push({k:'khadem',l:'الخادم المسؤول (للمخدوم فقط)',t:'select',o:[['','— بدون —'],...S.users.filter(x=>x.team===tk&&isStaff(x)).map(x=>[x.linked||x.id,esc(x.name)])]})}
    if(me.owner&&!(u&&u.linked))f.push({k:'gl',l:'قائد المجموعة (بيظهر في كل الفرق ويعدّل فيها، من غير لوحة التحكم وسجل الدخول)',t:'select',o:[['0','لا'],['1','نعم']]});
    const xs=u?S.users.filter(x=>x.linked===u.id):[],xv={};
-   if(me.owner)for(let i=1;i<=3;i++){f.push({k:'x'+i+'t',l:'صفة إضافية '+i+' — الفريق',t:'select',o:[['','— بدون —'],...TEAMS.map(t=>[t.k,t.n])]},{k:'x'+i+'r',l:'صفة إضافية '+i+' — الصفة',t:'select',o:[['member','مخدوم'],['khadem','خادم'],['leader','قائد فريق']]});xv['x'+i+'t']=xs[i-1]?xs[i-1].team:'';xv['x'+i+'r']=xs[i-1]?xs[i-1].role:'member'}
+   if(me.owner)for(let i=1;i<=3;i++){f.push({k:'x'+i+'t',l:'صفة إضافية '+i+' — الفريق',t:'select',o:[['','— بدون —'],...TEAMS.map(t=>[t.k,t.n])]},{k:'x'+i+'r',l:'صفة إضافية '+i+' — الصفة',t:'select',o:[['member','مخدوم'],['khadem','خادم'],...RANKS.map(x=>[x,x]),['leader','قائد فريق']]});xv['x'+i+'t']=xs[i-1]?xs[i-1].team:'';xv['x'+i+'r']=xs[i-1]?(xs[i-1].role==='khadem'&&RANKS.includes(xs[i-1].rank)?xs[i-1].rank:xs[i-1].role):'member'}
   f.push({k:'phone',l:'رقم الهاتف',t:'tel'},{k:'address',l:'العنوان'},{k:'birth',l:'تاريخ الميلاد',t:'date'},{k:'grade',l:'المرحلة الدراسية'},{k:'age',l:'العمر',t:'number'});
   const bdPre=u&&u.role==='member'&&staffOf(u)?(()=>{const bs=bOf(u.id);return`<div class="bdpre"><div class="row" style="justify-content:space-between;align-items:center;margin:0 0 6px"><b>الشارات (${bs.length})</b>${B('bdAward','منح شارة','plus',u.id)}</div>${bs.length?bs.map(b=>`<div class="mem"><div class="grow"><h3>${esc(b.badge)}</h3><div class="mut">حصل عليها: ${fmt(b.awarded_on)}</div></div><div class="row"><button type="button" class="btn sm s" data-a="bdAward" data-i="${u.id}" data-j="${esc(b.badge)}">${ic('edit')}تعديل</button><button type="button" class="btn sm d" data-a="bdDel" data-i="${u.id}" data-j="${esc(b.badge)}">${ic('trash')}</button></div></div>`).join(''):'<div class="mut">لا توجد شارات بعد</div>'}<div class="mut" style="margin-top:8px">احفظ التعديلات الأخرى الأول قبل ما تدوس على منح أو حذف شارة.</div></div>`})():'';
   form(u?'تعديل بيانات':'إضافة عضو',f,u?{...u,...xv,gl:u.gl?'1':'0',newid:gid(u.id),badges:u.badges.join('، '),has_scarf:scarfOf(u)}:{...xv,team:teamK,role:'member',khadem:'',gl:'0'},async o=>{
@@ -1325,7 +1325,7 @@ Object.assign(A,{
 /* ===== استيراد وتصدير جماعي للحسابات (للمدير فقط) ===== */
 const BK={H:['الاسم','الفريق','الصفة','الهاتف','العنوان','تاريخ الميلاد','العمر','المرحلة','اللقب','الخادم المسؤول','الطليعة','معاه فولار؟','عدد الفولارات','اسم جهة الطوارئ','هاتف الطوارئ','ملاحظات صحية','ملاحظات القائد','الشارات','صفة إضافية 1: الفريق','صفة إضافية 1: الصفة','صفة إضافية 2: الفريق','صفة إضافية 2: الصفة','صفة إضافية 3: الفريق','صفة إضافية 3: الصفة','كلمة المرور'],
 K:{name:['الاسم','الاسم بالكامل'],team:['الفريق'],role:['الصفة','الصلاحية'],phone:['الهاتف','رقم الهاتف'],address:['العنوان'],birth:['تاريخ الميلاد'],grade:['المرحلة','المرحلة الدراسية'],nick:['اللقب'],khadem:['الخادم المسؤول'],ename:['اسم جهة الطوارئ'],ephone:['هاتف الطوارئ'],pw:['كلمة المرور'],age:['العمر'],squad:['الطليعة'],scarf:['معاه فولار؟','معاه فولار','فولار'],scarfN:['عدد الفولارات'],health:['ملاحظات صحية','الحالة الصحية'],note:['ملاحظات القائد','ملاحظات'],badges:['الشارات'],x1t:['صفة إضافية 1: الفريق'],x1r:['صفة إضافية 1: الصفة'],x2t:['صفة إضافية 2: الفريق'],x2r:['صفة إضافية 2: الصفة'],x3t:['صفة إضافية 3: الفريق'],x3r:['صفة إضافية 3: الصفة']},
-R:{'مخدوم':'member','خادم':'khadem','قائد فريق':'leader','قائد مجموعة':'gl',...Object.fromEntries(RANKS.map(x=>[x,'rk:'+x]))},RT:{member:'مخدوم',khadem:'خادم',leader:'قائد فريق'},RX:{'مخدوم':'member','خادم':'khadem','قائد فريق':'leader'},rows:[],res:null,busy:false};
+R:{'مخدوم':'member','خادم':'khadem','قائد فريق':'leader','قائد مجموعة':'gl',...Object.fromEntries(RANKS.map(x=>[x,'rk:'+x]))},RT:{member:'مخدوم',khadem:'خادم',leader:'قائد فريق'},RX:{'مخدوم':'member','خادم':'khadem','قائد فريق':'leader',...Object.fromEntries(RANKS.map(x=>[x,x]))},rows:[],res:null,busy:false};
 const bkN=s=>String(s==null?'':s).trim().replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').toLowerCase();
 const bkDig=s=>String(s==null?'':s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
 const bkLoad=async()=>{if(window.XLSX)return;await loadJS('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');if(!window.XLSX)throw new Error('xlsx')};
@@ -1411,7 +1411,7 @@ Object.assign(A,{
   try{await bkLoad()}catch(e){return alert('تعذّر تحميل مكتبة Excel. اتأكد من الاتصال بالنت.')}
   const yn=u=>u.has_scarf===true?'نعم':u.has_scarf===false?'لا':'',rt=r=>BK.RT[r]||'';
   const rows=S.users.filter(u=>!u.linked).map(u=>{const ex=S.users.filter(x=>x.linked===u.id),sq=sqOf(u.id),kh=u.khadem&&S.users.find(x=>x.id===u.khadem||x.linked===u.khadem);
-   return [gid(u.id),u.name,tName(u.team),u.owner?'مدير':u.gl?'قائد مجموعة':(u.role==='khadem'&&RANKS.includes(u.rank)?u.rank:rt(u.role)),u.phone||'',u.address||'',u.birth||'',u.age||'',u.grade||'',u.nick||'',kh?kh.name:'',sq?sq.name:'',yn(u),u.has_scarf?u.scarf_count:'',u.ename||'',u.ephone||'',u.health||'',u.note||'',bOf(u.id).map(x=>x.badge).join('، '),...[0,1,2].flatMap(k=>ex[k]?[tName(ex[k].team),rt(ex[k].role)]:['',''])]});
+   return [gid(u.id),u.name,tName(u.team),u.owner?'مدير':u.gl?'قائد مجموعة':(u.role==='khadem'&&RANKS.includes(u.rank)?u.rank:rt(u.role)),u.phone||'',u.address||'',u.birth||'',u.age||'',u.grade||'',u.nick||'',kh?kh.name:'',sq?sq.name:'',yn(u),u.has_scarf?u.scarf_count:'',u.ename||'',u.ephone||'',u.health||'',u.note||'',bOf(u.id).map(x=>x.badge).join('، '),...[0,1,2].flatMap(k=>ex[k]?[tName(ex[k].team),(ex[k].role==='khadem'&&RANKS.includes(ex[k].rank)?ex[k].rank:rt(ex[k].role))]:['',''])]});
   bkDl(bkWb([['المستخدمين',[['الرقم التعريفي',...BK.H.filter(h=>h!=='كلمة المرور')],...rows],[16,24,14,12,16,28,14,8,16,14,20,14,12,12,20,16,24,24,24,16,12,16,12,16,12]]]),'قائمة-الأعضاء.xlsx')}
 });
 
